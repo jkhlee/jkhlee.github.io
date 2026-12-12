@@ -2534,6 +2534,30 @@ function updateShake(dt) {
 /* ════════════════════════════════════════════════════════════
    PARTICLES
 ════════════════════════════════════════════════════════════ */
+function spawnShockwave(x, y, color) {
+  if (!settings.particles) return;
+  // 3 rings with slight delays
+  for (let i = 0; i < 3; i++) {
+    setTimeout(() => {
+      if (game.shockwaves) game.shockwaves.push({ x, y, r: 8, maxR: 320 + i*60, color, life: 1, speed: 6 + i*2 });
+    }, i * 80);
+  }
+}
+
+function musicGoalSpike() {
+  if (!music._audio) return;
+  const a = music._audio;
+  const prev = a.volume;
+  a.volume = Math.min(1, prev * 3.5);
+  // Fade back down
+  let t = 0;
+  const fade = setInterval(() => {
+    t += 0.08;
+    a.volume = Math.max(0.22, a.volume * 0.88);
+    if (t >= 1.5 || a.volume <= 0.23) { a.volume = 0.22; clearInterval(fade); }
+  }, 80);
+}
+
 function announceStreak(n, color, who) {
   const labels = ['','','2 IN A ROW!','3 IN A ROW! 🔥','4 IN A ROW! 🔥','5 IN A ROW! 🔥🔥','ON FIRE! 🔥🔥🔥'];
   const text = (n >= labels.length ? `${n} IN A ROW! 🔥🔥🔥` : labels[n]) + (who === 'AI' ? ' (AI)' : '');
@@ -2853,18 +2877,34 @@ function updateDraft(dt) {
    AI
 ════════════════════════════════════════════════════════════ */
 const AI_PROFILES = {
-  // Clumsy — overshoots, slow reactions, rarely charges correctly
+  // Generic tiers (used as fallbacks)
   easy:   { speed:0.50, error:45, charges:true,  chargeMistake:0.60, chargeRate:0.020, updateRate:16, dashMargin:2.5,
             personality:'passive',   aimsForEdge:false, campsCenter:true  },
-  // Steady — consistent, rarely panics, charges on good opportunities
   medium: { speed:0.75, error:22, charges:true,  chargeMistake:0.25, chargeRate:0.030, updateRate:10, dashMargin:2.0,
             personality:'balanced',  aimsForEdge:false, campsCenter:false },
-  // Aggressive — charges constantly, aims for corners, tries to surprise
   hard:   { speed:0.96, error:6,  charges:true,  chargeMistake:0.05, chargeRate:0.055, updateRate:6,  dashMargin:1.6,
             personality:'aggressive',aimsForEdge:true,  campsCenter:false },
-  // Omniscient — predicts exactly, aims paddle edge, never misses, uses all abilities
   god:    { speed:1.20, error:0,  charges:true,  chargeMistake:0.00, chargeRate:0.060, updateRate:1,  dashMargin:1.3,
-            personality:'god',       aimsForEdge:true,  campsCenter:false }
+            personality:'god',       aimsForEdge:true,  campsCenter:false },
+
+  // Named bot profiles — genuinely distinct behaviour
+  bob:  { speed:0.38, error:72, charges:true, chargeMistake:0.85, chargeRate:0.012, updateRate:24, dashMargin:3.5,
+          personality:'clumsy',    aimsForEdge:false, campsCenter:true,
+          driftChance:0.28 },   // randomly goes the wrong way
+  greg: { speed:0.72, error:30, charges:true, chargeMistake:0.35, chargeRate:0.025, updateRate:14, dashMargin:2.2,
+          personality:'analytical',aimsForEdge:false, campsCenter:false,
+          freezeChance:0.12 },  // sometimes "overthinks" and pauses
+  zara: { speed:1.02, error:8,  charges:true, chargeMistake:0.04, chargeRate:0.075, updateRate:5,  dashMargin:1.5,
+          personality:'berserker',aimsForEdge:true,  campsCenter:false,
+          alwaysCharge:true },  // charges almost every opportunity
+  void: { speed:1.25, error:0,  charges:true, chargeMistake:0.00, chargeRate:0.065, updateRate:1,  dashMargin:1.2,
+          personality:'god',    aimsForEdge:true,  campsCenter:false },
+  cleo: { speed:0.94, error:5,  charges:true, chargeMistake:0.03, chargeRate:0.040, updateRate:7,  dashMargin:1.6,
+          personality:'clinical',aimsForEdge:true, campsCenter:false,
+          cornerBias:0.45 },    // always aims corners, never panics
+  rex:  { speed:0.90, error:42, charges:true, chargeMistake:0.50, chargeRate:0.080, updateRate:8,  dashMargin:1.8,
+          personality:'chaotic', aimsForEdge:false, campsCenter:false,
+          burstChance:0.20 },   // random speed bursts, charges recklessly
 };
 
 // Predict where ball will be when it reaches the AI paddle's x position
@@ -2886,7 +2926,7 @@ function updateAI(dt) {
   if (game.opponent === '2p') return;
   const prof = AI_PROFILES[game.opponent] || AI_PROFILES.medium;
   const p2 = game.p2;
-  const isGod = game.opponent === 'god';
+  const isGod = game.opponent === 'god' || game.opponent === 'void';
 
   // Find best target ball — skip ghosted balls (AI can't see them)
   let target = null;
@@ -2904,22 +2944,52 @@ function updateAI(dt) {
     p2.aiUpdateTimer = prof.updateRate + Math.random() * (prof.updateRate * 0.5);
     if (bestScore > -Infinity) {
       let idealY;
-      if (isGod || prof.personality === 'god') {
+      const pers = prof.personality;
+      if (pers === 'god') {
         idealY = predictBallY(target);
         const edgeOffset = target.vy > 0 ? p2.height * 0.38 : -p2.height * 0.38;
         idealY += edgeOffset;
-      } else if (prof.personality === 'aggressive') {
-        // Hard AI: aim at corners aggressively — tries to angle the return
+      } else if (pers === 'clinical') {
+        // Cleo: predicts, then aims corners deliberately — patient, no mistakes
+        idealY = predictBallY(target);
+        const cornerOff = (prof.cornerBias || 0.4) * p2.height * (target.y < CY ? -1 : 1);
+        idealY += cornerOff;
+      } else if (pers === 'berserker') {
+        // Zara: always goes straight for the ball, tries to cut it at extreme angles
         idealY = target.y;
-        // Aim paddle edge to create steep angles
+        const slash = target.y < CY ? -p2.height * 0.42 : p2.height * 0.42;
+        idealY += slash;
+      } else if (pers === 'aggressive') {
+        idealY = target.y;
         if (prof.aimsForEdge) {
           const cornerBias = target.y < CY ? -p2.height * 0.3 : p2.height * 0.3;
           idealY += cornerBias;
         }
-        // Occasionally fake position (play mind games)
         if (Math.random() < 0.08) idealY = p2.y + (Math.random() - 0.5) * 60;
+      } else if (pers === 'clumsy') {
+        // Bob: sometimes targets completely wrong position, slow reaction
+        const ballClose = target.vx > 0 && target.x > W * 0.5;
+        if (!ballClose) {
+          idealY = CY; // just stand in center
+        } else if (Math.random() < (prof.driftChance || 0.25)) {
+          idealY = H - target.y; // wrong direction!
+        } else {
+          idealY = target.y;
+        }
+      } else if (pers === 'analytical') {
+        // Greg: overthinks, uses current ball y not prediction, sometimes freezes
+        idealY = target.y;
+        if (Math.random() < (prof.freezeChance || 0.1)) {
+          idealY = p2.y; // freeze — "overthinking"
+        }
+      } else if (pers === 'chaotic') {
+        // Rex: random dramatic movements, very unpredictable
+        if (Math.random() < (prof.burstChance || 0.18)) {
+          idealY = Math.random() < 0.5 ? BALL_R + 20 : H - BALL_R - 20; // lunge to wall
+        } else {
+          idealY = target.y;
+        }
       } else if (prof.campsCenter) {
-        // Easy AI: spends time near center, only fully reacts when ball gets close
         const ballClose = target.vx > 0 && target.x > W * 0.55;
         idealY = ballClose ? target.y : CY;
       } else {
@@ -2946,8 +3016,10 @@ function updateAI(dt) {
 
   // Charging
   if (settings.physics && prof.charges) {
-    const near = target.vx > 0 && target.x > W - (isGod ? 200 : 160);
-    const staminaOk = isGod ? p2.stamina > 20 : p2.stamina > 30;
+    const nearDist = prof.alwaysCharge ? 350 : (isGod ? 200 : 160); // Zara charges from much farther
+    const near = target.vx > 0 && target.x > W - nearDist;
+    const staminaMin = prof.personality === 'chaotic' ? 10 : (isGod ? 20 : 30); // Rex charges on low stamina
+    const staminaOk = p2.stamina > staminaMin;
     if (near && staminaOk && p2.chargeCooldown <= 0) {
       p2.charging = true;
       p2.chargeLevel = Math.min(1, p2.chargeLevel + (prof.chargeRate || 0.04)*dt);
@@ -3341,6 +3413,10 @@ function collideBallPaddle(ball, player, pX, isLeft) {
   if (game.rallyCount > game.maxRallyThisGame) game.maxRallyThisGame = game.rallyCount;
 
   audio.hit(ball.speed);
+  // Bot rally commentary at 10, 18 hits
+  if (tmt.bot && tmt.active && tmt.bot.rally && (game.rallyCount === 10 || game.rallyCount === 18)) {
+    if (Math.random() < 0.5) showBotSpeech(tmt.bot.rally[Math.floor(Math.random()*tmt.bot.rally.length)]);
+  }
   // Directional burst — particles fan out in ball travel direction
   const hitDir = isLeft ? 1 : -1;
   const hitCount = Math.floor(8 + ball.speed * 0.6);
@@ -3424,8 +3500,11 @@ function handleScore(side) {
       game.scoreFlash.p2 = 1;
       game.flashColor = game.p2.color;
       game.goalText = { text:'GOAL!', color: game.p2.color, timer: 1.5 };
-      spawnParticles(W-40, CY, game.p2.color, 60, true);
+      spawnParticles(W-40, CY, game.p2.color, 80, true);
+      spawnParticles(W-40, CY, '#ffffff', 20);
       game.borderFlash = { color: game.p2.color, t: 1 };
+      spawnShockwave(W-40, CY, game.p2.color);
+      musicGoalSpike();
       checkAch('first_point');
       const deficit = game.p2.score - game.p1.score;
       if (deficit > (game._maxDeficit_p1 || 0)) game._maxDeficit_p1 = deficit;
@@ -3438,13 +3517,24 @@ function handleScore(side) {
       game.scoreFlash.p1 = 1;
       game.flashColor = game.p1.color;
       game.goalText = { text:'GOAL!', color: game.p1.color, timer: 1.5 };
-      spawnParticles(40, CY, game.p1.color, 60, true);
+      spawnParticles(40, CY, game.p1.color, 80, true);
+      spawnParticles(40, CY, '#ffffff', 20);
       game.borderFlash = { color: game.p1.color, t: 1 };
+      spawnShockwave(40, CY, game.p1.color);
+      musicGoalSpike();
       checkAch('first_point');
       const deficit = game.p1.score - game.p2.score;
       if (deficit > (game._maxDeficit_p2 || 0)) game._maxDeficit_p2 = deficit;
       game.streakP1++; game.streakP2 = 0;
       if (game.streakP1 >= 2) announceStreak(game.streakP1, game.p1.color, 'P1');
+      // Bot reacts to conceding (player scores)
+      if (tmt.bot && tmt.active && tmt.bot.misses && Math.random() < 0.6) {
+        showBotSpeech(tmt.bot.misses[Math.floor(Math.random()*tmt.bot.misses.length)]);
+      }
+      // Comeback line when bot was winning and player equalises
+      if (tmt.bot && tmt.active && game.p2.score > game.p1.score && tmt.bot.comeback && Math.random() < 0.4) {
+        showBotSpeech(tmt.bot.comeback[Math.floor(Math.random()*tmt.bot.comeback.length)]);
+      }
     }
   }
   game.flashAlpha = 0.35;
@@ -3734,6 +3824,7 @@ function startGame() {
   game.streakP2 = 0;
   game.streakAnnounce = null; // { text, color, t }
   game.rallyDisplay = 0;      // shown rally count
+  game.shockwaves = [];       // expanding ring effects on goal
 
   game.balls = [];
   game.mbTimer = 0;
@@ -4527,6 +4618,27 @@ function drawHUD(ts) {
   ctx.fillStyle = '#ffffff12';
   ctx.fillText(`P1: W/S  L-Shift=charge  E=nova  D=turbo    P2: ${keyLabel(controls.p2Up)}/${keyLabel(controls.p2Down)}  ${keyLabel(controls.p2Charge)}=charge  I=nova  K=turbo    ESC=pause`, CX, H - 10);
 
+  // Shockwave rings on goal
+  if (game.shockwaves) {
+    for (let i = game.shockwaves.length - 1; i >= 0; i--) {
+      const sw = game.shockwaves[i];
+      sw.r += sw.speed;
+      sw.life = Math.max(0, 1 - sw.r / sw.maxR);
+      if (sw.life <= 0) { game.shockwaves.splice(i, 1); continue; }
+      ctx.save();
+      ctx.globalAlpha = sw.life * sw.life * 0.7;
+      ctx.strokeStyle = sw.color;
+      ctx.lineWidth = 3 + sw.life * 4;
+      ctx.shadowBlur = 20 + sw.life * 30;
+      ctx.shadowColor = sw.color;
+      ctx.beginPath();
+      ctx.arc(sw.x, sw.y, sw.r, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.shadowBlur = 0;
+      ctx.restore();
+    }
+  }
+
   // Rally counter — shows when rally gets tense (> 5 hits)
   if (game.rallyCount >= 6) {
     const rallyAlpha = Math.min(1, (game.rallyCount - 5) / 4);
@@ -4985,44 +5097,101 @@ const BOTS = [
   {
     id:'bob', name:'Bob', emoji:'🧢', diff:'easy',
     desc:'A total beginner. Camps the middle, forgets where the ball is, and charges at the wrong time. Honestly, you got this.',
-    taunts:['Did I miss again?','Sorry, I zoned out.','My cat walks better than I play.'],
-    scores:['Nice one I guess…','Okay that was a fluke.'],
-    wins:['Wait, I actually won??','My mum will be so proud.'],
+    taunts:['Did I miss again?','Sorry, I zoned out.','My cat walks better than I play.',
+            'Which way is my goal again?','I thought the ball was going left…','Is this the right game?',
+            'I need to focus. Wait, what?','I was looking at a bird outside.'],
+    scores:['Nice one I guess…','Okay that was a fluke.',
+            'Wait, did I actually do that?','Huh. It went in.','Lucky bounce, definitely.'],
+    wins:['Wait, I actually won??','My mum will be so proud.',
+          'That was an accident but I\'ll take it.','Did… did I win? I won!'],
+    misses:['Ow.','I meant to do that.','The paddle is slippery.',
+            'I was testing a strategy.','My hand slipped.','Next time for sure.'],
+    rally:['This is lasting a while…','How many bounces was that?','This is tiring, can we stop?'],
+    comeback:['Wait, I think I\'m figuring this out!','Beginner\'s luck is real guys!','Did I turn it around?!'],
   },
   {
     id:'greg', name:'Greg', emoji:'📊', diff:'medium',
     desc:'Greg has read the rulebook twice and plays by it religiously. No surprises, no creativity. Consistent, but beatable.',
-    taunts:['Statistically, I should be winning.','I calculated a 73% chance of success.','Recalibrating…'],
-    scores:['Optimal trajectory confirmed.','Data supports that outcome.'],
-    wins:['As expected by my models.','The numbers never lie.'],
+    taunts:['Statistically, I should be winning.','I calculated a 73% chance of success.','Recalibrating…',
+            'Your win probability is below 30%.','I\'ve modelled every outcome.','Processing… processing…',
+            'That trajectory was suboptimal for you.','My spreadsheet predicted this.'],
+    scores:['Optimal trajectory confirmed.','Data supports that outcome.',
+            'Expected value: positive.','Shot efficiency: 100%.','Model validated.'],
+    wins:['As expected by my models.','The numbers never lie.',
+          'Projected outcome achieved.','Statistical inevitability confirmed.','My ELO was simply higher.'],
+    misses:['Anomaly detected. Recalibrating.','That falls outside my model\'s parameters.',
+            'Sample size too small. Continuing.','Error rate within acceptable range.',
+            'Unexpected variable. Noted.'],
+    rally:['Rally length approaching 97th percentile.','This is statistically unusual.',
+           'Maintaining tracking on 1 object at velocity X.'],
+    comeback:['Variance, not defeat.','The tide has turned, as the data suggested it might.','Comeback probability was 23%. I executed.'],
   },
   {
     id:'zara', name:'Zara', emoji:'⚡', diff:'hard',
-    desc:'Aggressive, unpredictable, and loves to charge at every opportunity. If the ball is near, she\'s already swinging.',
-    taunts:['Come on, play faster!','You call that a shot?!','I\'m just getting warmed up.'],
-    scores:['BOOM! Did you see that?!','Yeah, that\'s what I do.'],
-    wins:['TOO EASY! Who\'s next?!','Lightning doesn\'t miss twice!'],
+    desc:'Aggressive, unpredictable, and loves to charge at every opportunity. She charges every time. Every. Single. Time.',
+    taunts:['Come on, play faster!','You call that a shot?!','I\'m just getting warmed up.',
+            'CHARGE! ALWAYS CHARGE!','Too slow, too slow!','Is that all you\'ve got?!',
+            'I could do this with my eyes closed.','Stop defending and FIGHT!'],
+    scores:['BOOM! Did you see that?!','Yeah, that\'s what I do.',
+            'LIGHTNING STRIKE!','CHARGED AND DELIVERED!','Did that hurt? Good.'],
+    wins:['TOO EASY! Who\'s next?!','Lightning doesn\'t miss twice!',
+          'I didn\'t even break a sweat.','THAT\'S how you play!','Run that back. Right now.'],
+    misses:['UGH! ONE MORE TIME!','That was TOO slow!','I was going FASTER next time!',
+            'THAT DOESN\'T COUNT!','Fine. I\'ll hit harder.'],
+    rally:['YES! KEEP IT GOING!','Every bounce I get stronger!','PUSH IT PUSH IT PUSH IT!'],
+    comeback:['I TOLD you I was warming up!','HERE WE GO! HERE WE GO!','The comeback is ON!'],
   },
   {
     id:'void', name:'The Void', emoji:'🕳️', diff:'god',
     desc:'It doesn\'t react. It predicts. It has never lost. Some say it doesn\'t actually exist — it simply is.',
-    taunts:['…','Your path was already chosen.','I saw this coming three bounces ago.'],
-    scores:['Inevitable.','As written.'],
-    wins:['There was never another outcome.','You tried. That\'s something.'],
+    taunts:['…','Your path was already chosen.','I saw this coming three bounces ago.',
+            'You moved before I did. I still knew.','Every shot you make. I have already made.',
+            'Time is irrelevant to me.','You cannot surprise what has no expectations.',
+            'I am not watching the ball. I am watching you.'],
+    scores:['Inevitable.','As written.','Predetermined.','Already done.',
+            'The universe closes another loop.'],
+    wins:['There was never another outcome.','You tried. That\'s something.',
+          'I did not win. You were always going to lose.',
+          'The match ended before it began.','Resistance was the only variable. It was insufficient.'],
+    misses:['…','Interesting.','I allowed that.','The error was intentional. Or was it.'],
+    rally:['This entertains you.','Each bounce brings us closer to the same end.',
+           'You feel hope. That is by design.'],
+    comeback:['I do not come back. I simply reveal what was already true.',
+              'The gap was an illusion. This is the reality.'],
   },
   {
     id:'cleo', name:'Cleo', emoji:'👑', diff:'hard',
     desc:'Sophisticated and clinical. Aims for the corners, plays the long game, and never lets you see her sweat.',
-    taunts:['Charming attempt.','You telegraph your moves, darling.','Shall we continue?'],
-    scores:['Precisely as planned.','Effortless.'],
-    wins:['Victory is becoming a habit.','Standards maintained.'],
+    taunts:['Charming attempt.','You telegraph your moves, darling.','Shall we continue?',
+            'I could see that coming from the first bounce.','Predictable, but endearing.',
+            'You have potential. It just isn\'t enough.','Have you considered other hobbies?',
+            'I appreciate the effort, truly.'],
+    scores:['Precisely as planned.','Effortless.','Corner. As always.',
+            'Did you see where that went?','The gap was always there.'],
+    wins:['Victory is becoming a habit.','Standards maintained.',
+          'I hate to say I expected this. But I expected this.',
+          'You\'ll do better next time. Probably.','A clean performance. Satisfying.'],
+    misses:['A gift. I accept it graciously.','Your best shot. I respect that.',
+            'Well played. It won\'t happen twice.','Noted. Adjusting.'],
+    rally:['Impressive stamina. I\'ll give you that.','You\'re holding up well.',
+           'This is becoming... interesting.'],
+    comeback:['Did you think I was struggling? How sweet.','The patience of a predator.',
+              'Now the real match begins.'],
   },
   {
     id:'rex', name:'Rex', emoji:'🦖', diff:'medium',
-    desc:'Big, dumb, and enthusiastic. Swings hard at everything. Terrible at defense, terrifying on offense.',
-    taunts:['REX SMASH!','AGAIN AGAIN AGAIN!','Why is the ball so small?'],
-    scores:['YESSSSS!','REX SCORE! REX WIN!'],
-    wins:['RAAAWR! VICTORY! RAAWR!','Rex number one! Rex best!'],
+    desc:'Big, dumb, and enthusiastic. Swings hard at everything. Terrible at defense, terrifying on offense. Pure chaos energy.',
+    taunts:['REX SMASH!','AGAIN AGAIN AGAIN!','Why is the ball so small?',
+            'REX WANT MORE POINTS!','BALL! BALL BALL BALL!','RAAAWR!',
+            'That was REX POWER!','WHERE DID BALL GO?!'],
+    scores:['YESSSSS!','REX SCORE! REX WIN!','BOOM SMASH SCORE!',
+            'THAT WAS REX! DID YOU SEE REX?!','UNSTOPPABLE! REX UNSTOPPABLE!'],
+    wins:['RAAAWR! VICTORY! RAAWR!','Rex number one! Rex best!',
+          'NOBODY BEAT REX! NOBODY!','REX CHAMPION! REX KING!','RAWRRAWRRAWRRAWR!!!'],
+    misses:['NOOOOO! REX MISSED!','HOW?! HOW DID BALL ESCAPE?!','REX ANGRY!',
+            'THAT WAS CLOSE! TOO CLOSE!','REX TRY HARDER NEXT TIME!'],
+    rally:['BALL GOING SO FAST! REX LOVE IT!','KEEP GOING! REX NOT TIRED!','MORE MORE MORE!'],
+    comeback:['REX WAS JUST WARMING UP!','NOW WATCH REX GO!','COMEBACK TIME! RAAWR!'],
   },
 ];
 
@@ -5089,7 +5258,7 @@ function startTournament() {
   tmt.p1Wins = 0; tmt.p2Wins = 0; tmt.gamesPlayed = 0; tmt.active = true;
   if (tmt.opp !== '2p') {
     tmt.bot = _selectedBot;
-    game.opponent = tmt.bot.diff;
+    game.opponent = tmt.bot.id;
   } else {
     tmt.bot = null;
     game.opponent = '2p';
@@ -5130,7 +5299,7 @@ function updateTmtDisplay() {
 
 function playTournamentGame() {
   tmtRandomizeSettings();
-  if (tmt.bot) game.opponent = tmt.bot.diff;
+  if (tmt.bot) game.opponent = tmt.bot.id; // use bot id so AI_PROFILES picks the specific profile
   game._tmtGame = true;
   startGame();
 }
