@@ -4146,6 +4146,9 @@ function resumeGame() { if (game.paused) pauseGame(); }
    KEYBOARD
 ════════════════════════════════════════════════════════════ */
 document.addEventListener('keydown', e => {
+  // Don't steal keys while user is typing in a text field
+  const tag = document.activeElement?.tagName;
+  if (tag === 'INPUT' || tag === 'TEXTAREA') return;
   game.keys[e.code] = true;
   if (e.code === 'Escape' && document.getElementById('screen-game').classList.contains('active')) pauseGame();
   if (Object.values(controls).includes(e.code)) e.preventDefault();
@@ -4195,7 +4198,9 @@ document.addEventListener('visibilitychange', () => {
   if (document.hidden && game.running && !game.paused) pauseGame();
 });
 document.addEventListener('keyup', e => {
-  if (e.code === 'ShiftLeft' && game.running && !game.paused) tryChargeRelease(game.p1);
+  const tag = document.activeElement?.tagName;
+  if (tag === 'INPUT' || tag === 'TEXTAREA') { game.keys[e.code] = false; return; }
+  if (e.code === controls.p1Charge && game.running && !game.paused) tryChargeRelease(game.p1);
   if (e.code === controls.p2Charge && game.running && !game.paused && game.opponent === '2p') tryChargeRelease(game.p2);
   game.keys[e.code] = false;
 });
