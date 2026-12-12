@@ -1919,6 +1919,7 @@ function nav(screenId) {
   }
 
   if (screenId === 'menu')     { stopGame(); startMenuAnimation(); updateMenuAccountIndicator(); music.startMenu(); }
+  if (screenId === 'login')    { music.startMenu(); }
   if (screenId === 'game')     { music.startGame(); }
   if (screenId === 'gameover') { music.startMenu(); }
   if (screenId === 'stats')    { syncActiveSkin(); renderStatsScreen(); window.scrollTo(0,0); document.body.classList.add('stats-active'); }
@@ -2228,14 +2229,18 @@ const music = {
   },
 
   _unlockOnInteraction() {
-    // Called on first click/keydown — retries the pending track
-    if (!this._wantTrack) return;
-    const vol = this._wantTrack === 'menu' ? 0.22 : 0.07;
-    try {
-      const a = this._getAudio();
+    // Pre-unlock the audio element within the user gesture so async .play() calls work later
+    const a = this._getAudio();
+    const pending = this._wantTrack;
+    const vol = pending === 'game' ? 0.07 : 0.22;
+    a.volume = 0;
+    const p = a.play();
+    if (p) p.then(() => {
+      if (!pending) { a.pause(); return; }
       a.volume = vol;
-      a.play().catch(() => {});
-    } catch(e) {}
+      // already playing — just restore volume
+    }).catch(() => {});
+    else if (pending) { a.volume = vol; }
   },
 
   stop() {
