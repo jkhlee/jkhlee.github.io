@@ -260,6 +260,7 @@ body.stats-active{align-items:flex-start}
 .ctrl-remap-btn:hover{border-color:#00ffff44;color:#00ffff}
 .ctrl-remap-btn.listening{border-color:#ff9600;color:#ff9600;animation:pulse .6s infinite alternate}
 @keyframes pulse{from{opacity:1}to{opacity:.4}}
+@keyframes winPop{0%{transform:scale(0.5);opacity:0}60%{transform:scale(1.15)}100%{transform:scale(1);opacity:1}}
 /* ── BOT CARDS ── */
 .bot-card{background:#ffffff07;border:1.5px solid #ffffff12;border-radius:8px;padding:10px 6px;text-align:center;cursor:pointer;transition:all .15s}
 .bot-card:hover{background:#ffffff12;border-color:#ffffff28;transform:translateY(-2px)}
@@ -268,7 +269,7 @@ body.stats-active{align-items:flex-start}
 #screen-tutorial{position:relative;padding:0}
 #tut-canvas{display:block;border:2px solid #ffffff28;border-radius:2px;box-shadow:0 0 0 1px #ffffff08,0 0 30px #00ffff18}
 #tut-overlay{position:absolute;top:0;left:0;width:900px;height:580px;pointer-events:none;z-index:5}
-#tut-box{position:absolute;background:#08080fee;border:1.5px solid #00ffff55;border-radius:8px;padding:16px 20px;max-width:340px;backdrop-filter:blur(8px);pointer-events:all;box-shadow:0 0 30px #00ffff22}
+#tut-box{position:absolute;background:#050508cc;border:1.5px solid #00ffff44;border-radius:8px;padding:12px 18px;max-width:500px;width:90%;backdrop-filter:blur(12px);pointer-events:all;box-shadow:0 0 30px #00ffff18}
 #tut-box h3{font-size:14px;font-weight:800;letter-spacing:3px;color:#00ffff;margin-bottom:8px;text-transform:uppercase}
 #tut-box p{font-size:12px;color:#bbb;line-height:1.6;margin-bottom:12px}
 #tut-box .tut-hint{font-size:11px;color:#ff9600;letter-spacing:1px;margin-bottom:10px;min-height:16px}
@@ -1940,13 +1941,6 @@ const music = {
   _track: null,
   _vol: 0.18,
 
-  stop() {
-    this._nodes.forEach(n => { try { n.stop(); } catch(e){} });
-    this._nodes = [];
-    clearTimeout(this._timeout);
-    this._track = null;
-  },
-
   _note(freq, start, dur, vol, type='sine', attack=0.04, release=0.1) {
     if (!settings.sound) return;
     try {
@@ -1999,18 +1993,53 @@ const music = {
     this._timeout = setTimeout(() => this._playGameBar(), B*4);
   },
 
+  _audio: null,
+
+  _getAudio() {
+    if (!this._audio) {
+      this._audio = new Audio('music.mp3');
+      this._audio.loop = true;
+      this._audio.volume = 0.22;
+    }
+    return this._audio;
+  },
+
   startMenu() {
     if (this._track === 'menu') return;
     this.stop();
     this._track = 'menu';
-    setTimeout(() => this._playMenuBar(), 200);
+    try {
+      const a = this._getAudio();
+      a.volume = 0.22;
+      a.play().catch(() => {
+        // Autoplay blocked — fallback to procedural
+        setTimeout(() => this._playMenuBar(), 200);
+      });
+    } catch(e) {
+      setTimeout(() => this._playMenuBar(), 200);
+    }
   },
 
   startGame() {
     if (this._track === 'game') return;
     this.stop();
     this._track = 'game';
-    setTimeout(() => this._playGameBar(), 100);
+    // Fade menu music down during gameplay
+    try {
+      const a = this._getAudio();
+      a.volume = 0.07;
+      a.play().catch(() => setTimeout(() => this._playGameBar(), 100));
+    } catch(e) {
+      setTimeout(() => this._playGameBar(), 100);
+    }
+  },
+
+  stop() {
+    this._nodes.forEach(n => { try { n.stop(); } catch(e){} });
+    this._nodes = [];
+    clearTimeout(this._timeout);
+    if (this._audio) { this._audio.pause(); }
+    this._track = null;
   },
 };
 
@@ -2505,6 +2534,12 @@ function updateShake(dt) {
 /* ════════════════════════════════════════════════════════════
    PARTICLES
 ════════════════════════════════════════════════════════════ */
+function announceStreak(n, color, who) {
+  const labels = ['','','2 IN A ROW!','3 IN A ROW! 🔥','4 IN A ROW! 🔥','5 IN A ROW! 🔥🔥','ON FIRE! 🔥🔥🔥'];
+  const text = (n >= labels.length ? `${n} IN A ROW! 🔥🔥🔥` : labels[n]) + (who === 'AI' ? ' (AI)' : '');
+  game.streakAnnounce = { text, color, t: 1.8 };
+}
+
 function spawnParticlesDir(x, y, color, count, centerAngle, spread) {
   if (!settings.particles) return;
   for (let i = 0; i < count; i++) {
@@ -3394,6 +3429,10 @@ function handleScore(side) {
       checkAch('first_point');
       const deficit = game.p2.score - game.p1.score;
       if (deficit > (game._maxDeficit_p1 || 0)) game._maxDeficit_p1 = deficit;
+      game.streakP2++; game.streakP1 = 0;
+      if (game.streakP2 >= 2) announceStreak(game.streakP2, game.p2.color, game.opponent === '2p' ? 'P2' : 'AI');
+      // Bot trash talk on score
+      if (tmt.bot && tmt.active && Math.random() < 0.5) showBotSpeech(tmt.bot.scores[Math.floor(Math.random()*tmt.bot.scores.length)]);
     } else {
       game.p1.score++;
       game.scoreFlash.p1 = 1;
@@ -3404,6 +3443,8 @@ function handleScore(side) {
       checkAch('first_point');
       const deficit = game.p1.score - game.p2.score;
       if (deficit > (game._maxDeficit_p2 || 0)) game._maxDeficit_p2 = deficit;
+      game.streakP1++; game.streakP2 = 0;
+      if (game.streakP1 >= 2) announceStreak(game.streakP1, game.p1.color, 'P1');
     }
   }
   game.flashAlpha = 0.35;
@@ -3563,15 +3604,26 @@ function endGame(winner) {
 
   const winnerEl = document.getElementById('winner-display');
   const scoreEl  = document.getElementById('final-score');
-  if (winner === 'p1') {
-    winnerEl.textContent = 'PLAYER 1 WINS';
+  if (p1Won) {
+    winnerEl.innerHTML = `<div style="font-size:28px;letter-spacing:6px;animation:winPop .5s ease-out">YOU WIN! 🏆</div>`;
     winnerEl.style.color = '#00ffff';
-    winnerEl.style.textShadow = '0 0 35px #00ffff99';
+    winnerEl.style.textShadow = '0 0 60px #00ffff, 0 0 120px #00ffff55';
+    // Confetti burst
+    for (let i = 0; i < 60; i++) {
+      setTimeout(() => {
+        const colors = ['#00ffff','#ff00ff','#ffff00','#ff9600','#00ff88'];
+        spawnParticles(Math.random() * 900, Math.random() * 200, colors[Math.floor(Math.random()*colors.length)], 3, true);
+      }, i * 25);
+    }
+    // Bot speech on player win
+    if (game.opponent !== '2p' && tmt.bot) showBotSpeech(tmt.bot.wins[Math.floor(Math.random()*tmt.bot.wins.length)]);
   } else {
-    const n = game.opponent === '2p' ? 'PLAYER 2' : ('AI ' + game.opponent.toUpperCase());
-    winnerEl.textContent = n + ' WINS';
+    const n = game.opponent === '2p' ? 'PLAYER 2 WINS' : (tmt.bot ? tmt.bot.name.toUpperCase() + ' WINS' : 'AI WINS');
+    winnerEl.innerHTML = `<div style="font-size:28px;letter-spacing:4px">${n}</div>`;
     winnerEl.style.color = '#ff9600';
-    winnerEl.style.textShadow = '0 0 35px #ff960099';
+    winnerEl.style.textShadow = '0 0 40px #ff960099';
+    // Bot trash talk on bot win
+    if (tmt.bot) showBotSpeech(tmt.bot.taunts[Math.floor(Math.random()*tmt.bot.taunts.length)]);
   }
   if (game.mode === 'laststand') scoreEl.textContent = `LIVES: ${game.p1.lives}  —  ${game.p2.lives}`;
   else if (game.mode === 'survival') scoreEl.textContent = `RALLY: ${game.maxRallyThisGame}`;
@@ -3678,6 +3730,10 @@ function startGame() {
   game.hitStopFrames = 0;
   game.slowMo = 0;
   game.borderFlash = null;
+  game.streakP1 = 0;
+  game.streakP2 = 0;
+  game.streakAnnounce = null; // { text, color, t }
+  game.rallyDisplay = 0;      // shown rally count
 
   game.balls = [];
   game.mbTimer = 0;
@@ -4471,6 +4527,38 @@ function drawHUD(ts) {
   ctx.fillStyle = '#ffffff12';
   ctx.fillText(`P1: W/S  L-Shift=charge  E=nova  D=turbo    P2: ${keyLabel(controls.p2Up)}/${keyLabel(controls.p2Down)}  ${keyLabel(controls.p2Charge)}=charge  I=nova  K=turbo    ESC=pause`, CX, H - 10);
 
+  // Rally counter — shows when rally gets tense (> 5 hits)
+  if (game.rallyCount >= 6) {
+    const rallyAlpha = Math.min(1, (game.rallyCount - 5) / 4);
+    const hot = game.rallyCount >= 15;
+    ctx.save();
+    ctx.globalAlpha = rallyAlpha * 0.85;
+    ctx.font = `bold ${hot ? 15 : 12}px monospace`;
+    ctx.textAlign = 'center';
+    ctx.fillStyle = hot ? '#ff4444' : '#ffffff44';
+    ctx.shadowBlur = hot ? 10 : 0; ctx.shadowColor = '#ff4444';
+    ctx.fillText(`RALLY ${game.rallyCount}${hot ? ' 🔥' : ''}`, CX, 20);
+    ctx.shadowBlur = 0;
+    ctx.restore();
+  }
+
+  // Streak announcer
+  if (game.streakAnnounce && game.streakAnnounce.t > 0) {
+    game.streakAnnounce.t -= 0.012;
+    const st = game.streakAnnounce;
+    const a = Math.min(1, st.t) * Math.min(1, (1.8 - st.t) * 4);
+    const yOff = (1.8 - st.t) * 12;
+    ctx.save();
+    ctx.globalAlpha = Math.max(0, a);
+    ctx.font = 'bold 18px monospace';
+    ctx.textAlign = 'center';
+    ctx.fillStyle = st.color;
+    ctx.shadowBlur = 20; ctx.shadowColor = st.color;
+    ctx.fillText(st.text, CX, CY - 60 - yOff);
+    ctx.shadowBlur = 0;
+    ctx.restore();
+  }
+
   // Goal text animation — dramatic bounce-in with glow rings
   if (game.goalText && game.goalText.timer > 0) {
     const frac = Math.min(1, game.goalText.timer / 1.5);
@@ -4537,7 +4625,7 @@ function handleResize() {
   // Scale to fill viewport — fit by width or height, whichever is tighter
   const scW = vw / 920;
   const scH = vh / 600;
-  const sc = Math.min(scW, scH, 1); // never scale up beyond 1× on big screens
+  const sc = Math.min(scW, scH); // scale to fill viewport in both directions
   if (sc < 1) {
     wrap.style.transform = `scale(${sc})`;
     wrap.style.transformOrigin = 'top center';
@@ -4591,7 +4679,7 @@ const TUT_STEPS = [
     title: 'Hit the Ball',
     desc: 'The ball bounces off your paddle and the walls. Keep it in play! Position your paddle to intercept the ball.',
     hint: '🏓 Hit the ball to continue',
-    pos: 'top-left',
+    pos: 'bottom-center',
     action: 'hit',
     spotlight: null
   },
@@ -4599,7 +4687,7 @@ const TUT_STEPS = [
     title: 'Charge Shots',
     desc: 'Hold <strong style="color:#00ffff">Left Shift</strong> to charge a power shot. The white bar on your paddle fills up — release for a <strong style="color:#ff9600">2× speed smash!</strong>',
     hint: '⚡ Hold Shift then release to continue',
-    pos: 'bottom-left',
+    pos: 'bottom-center',
     action: 'charge',
     spotlight: { x: 20, y: CY, r: 70 }
   },
@@ -4607,7 +4695,7 @@ const TUT_STEPS = [
     title: 'Double-Tap Dash',
     desc: 'Double-tap <strong style="color:#00ffff">W</strong> or <strong style="color:#00ffff">S</strong> quickly to dash! Covers 1.5× your paddle length instantly. Costs stamina.',
     hint: '💨 Double-tap W or S to dash',
-    pos: 'bottom-left',
+    pos: 'bottom-center',
     action: 'dash',
     spotlight: { x: 20, y: CY, r: 70 }
   },
@@ -4615,7 +4703,7 @@ const TUT_STEPS = [
     title: 'Power-Up Mode',
     desc: 'In <strong style="color:#ff9600">Power-Up mode</strong>, you pick ability cards between rounds — things like Big Paddle, Magnetism, Rewind, and more. Stack them up to 3×!',
     hint: '',
-    pos: 'center',
+    pos: 'bottom-center',
     action: null,
     spotlight: null
   },
@@ -4623,7 +4711,7 @@ const TUT_STEPS = [
     title: 'You\'re Ready!',
     desc: 'That\'s everything you need. Go to <strong style="color:#00ffff">PLAY</strong> to choose your mode, or <strong style="color:#ff9600">QUICK PLAY</strong> to jump straight in. Good luck!',
     hint: '',
-    pos: 'center',
+    pos: 'bottom-center',
     action: null,
     spotlight: null,
     last: true
