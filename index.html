@@ -4,10 +4,8 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>PONG+ Advanced Edition</title>
-<!-- Firebase SDK (compat mode — works in a plain HTML file) -->
-<script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-app-compat.js"></script>
-<script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-auth-compat.js"></script>
-<script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-firestore-compat.js"></script>
+<!-- Supabase SDK -->
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <style>
 *,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
 body{background:#0a0a0f;color:#e0e0e0;font-family:'Segoe UI',system-ui,sans-serif;display:flex;justify-content:center;align-items:center;min-height:100vh;overflow-x:hidden;overflow-y:auto;user-select:none}
@@ -862,57 +860,38 @@ body.stats-active{align-items:flex-start}
 <script>
 'use strict';
 /* ════════════════════════════════════════════════════════════
-   FIREBASE SETUP
-   ─────────────────────────────────────────────────────────
-   STEP 1 — Go to https://console.firebase.google.com
-   STEP 2 — Create a project (any name, e.g. "pong-plus")
-   STEP 3 — Click the </> (Web) icon → Register app → copy config
-   STEP 4 — Paste the config values below
-   STEP 5 — In Firebase console: Authentication → Sign-in method
-             → Enable "Email/Password"
-   STEP 6 — Firestore Database → Create database → Test mode
-   ─────────────────────────────────────────────────────────
-   NOTE: Must be served over HTTP(S). Use the preview panel,
-   run "npx serve ." locally, or host on Netlify / GitHub Pages.
+   SUPABASE SETUP
 ════════════════════════════════════════════════════════════ */
-const FIREBASE_CONFIG = {
-  apiKey:            "PASTE_API_KEY_HERE",
-  authDomain:        "PASTE_AUTH_DOMAIN_HERE",
-  projectId:         "PASTE_PROJECT_ID_HERE",
-  storageBucket:     "PASTE_STORAGE_BUCKET_HERE",
-  messagingSenderId: "PASTE_MESSAGING_SENDER_ID_HERE",
-  appId:             "PASTE_APP_ID_HERE"
-};
-
-const FB_READY = Object.values(FIREBASE_CONFIG).every(v => !v.startsWith('PASTE_'));
-let auth = null, db = null;
-if (FB_READY) {
-  try {
-    firebase.initializeApp(FIREBASE_CONFIG);
-    auth = firebase.auth();
-    db   = firebase.firestore();
-    db.enablePersistence({ synchronizeTabs: true }).catch(() => {});
-  } catch(e) { console.warn('Firebase init failed:', e); }
-}
+const SUPABASE_URL  = 'https://itwubrjsbhdbpdblxjwt.supabase.co';
+const SUPABASE_KEY  = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Iml0d3VicmpzYmhkYnBkYmx4and0Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTcwOTI4OTksImV4cCI6MjExMjY2ODg5OX0._qEg7WM4mQYKUJL2QH62qLEzMlLa3KMNdmI_VmGqnQs';
+const FB_READY = true; // Supabase is always ready
+let _sb = null;
+try {
+  _sb = supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+} catch(e) { console.warn('Supabase init failed:', e); }
 
 /* ════════════════════════════════════════════════════════════
    ACCOUNT STATE
 ════════════════════════════════════════════════════════════ */
-let _fbUser  = null;   // firebase.User | null
-let _fbCache = null;   // { username, stats, achievements } cached from Firestore
+let _fbUser  = null;   // Supabase user object | null
+let _fbCache = null;   // { username, stats, achievements } cached from Supabase
 
 function getActiveAccount() {
-  return _fbUser ? { username: _fbUser.displayName, ...(_fbCache || {}) } : null;
+  return _fbUser ? { username: _fbUser.username, ...(_fbCache || {}) } : null;
 }
 
 async function loadUserCache(uid) {
-  if (!db) return;
+  if (!_sb) return;
   try {
-    const snap = await db.doc(`users/${uid}`).get();
-    _fbCache = snap.exists ? snap.data()
-             : { username: _fbUser?.displayName, stats: {}, achievements: [], volumes: {} };
+    const { data } = await _sb.from('profiles').select('*').eq('id', uid).single();
+    if (data) {
+      _fbCache = { username: data.username, stats: data.stats || {}, achievements: data.achievements || [] };
+      _fbUser.username = data.username;
+    } else {
+      _fbCache = { username: _fbUser?.username, stats: {}, achievements: [] };
+    }
   } catch(e) {
-    _fbCache = { username: _fbUser?.displayName, stats: {}, achievements: [] };
+    _fbCache = { username: _fbUser?.username, stats: {}, achievements: [] };
   }
 }
 
@@ -959,12 +938,11 @@ function removeRemembered(u) {
 }
 
 /* ════════════════════════════════════════════════════════════
-   AUTH ACTIONS
+   AUTH ACTIONS (Supabase)
 ════════════════════════════════════════════════════════════ */
 function usernameToEmail(u) { return u.toLowerCase() + '@pongplus.game'; }
 
 async function doCreateAccount() {
-  if (!FB_READY) { showNotConfigured(); return; }
   const username = document.getElementById('create-username').value.trim();
   const pw       = document.getElementById('create-password').value;
   const confirm  = document.getElementById('create-confirm').value;
@@ -972,18 +950,22 @@ async function doCreateAccount() {
   errEl.textContent = '';
 
   const uErr = validateUsername(username);
-  if (uErr)          { errEl.textContent = uErr; return; }
-  if (pw.length < 4) { errEl.textContent = 'Password must be at least 4 characters.'; return; }
+  if (uErr)           { errEl.textContent = uErr; return; }
+  if (pw.length < 4)  { errEl.textContent = 'Password must be at least 4 characters.'; return; }
   if (pw !== confirm) { errEl.textContent = 'Passwords do not match.'; return; }
 
   const btn = document.querySelector('#screen-create .auth-btn-primary');
   btn.textContent = 'Creating…'; btn.disabled = true;
   try {
-    const cred = await auth.createUserWithEmailAndPassword(usernameToEmail(username), pw);
-    await cred.user.updateProfile({ displayName: username });
-    await db.doc(`users/${cred.user.uid}`).set({
+    const { data, error } = await _sb.auth.signUp({
+      email: usernameToEmail(username),
+      password: pw,
+    });
+    if (error) throw error;
+    // Insert profile row
+    await _sb.from('profiles').insert({
+      id: data.user.id,
       username,
-      createdAt: firebase.firestore.FieldValue.serverTimestamp(),
       stats: { ...DEFAULT_STATS, selectedTitle:'rookie', rankXp:0 },
       achievements: []
     });
@@ -991,11 +973,11 @@ async function doCreateAccount() {
     ['create-username','create-password','create-confirm'].forEach(id => {
       document.getElementById(id).value = '';
     });
-    // onAuthStateChanged handles navigation
+    // onAuthStateChange handles navigation
   } catch(e) {
-    if (e.code === 'auth/email-already-in-use')
+    if (e.message?.includes('already registered') || e.message?.includes('duplicate'))
       errEl.textContent = 'That username is already taken.';
-    else if (e.code === 'auth/network-request-failed')
+    else if (e.message?.includes('network') || e.message?.includes('fetch'))
       errEl.textContent = 'Network error — check your connection.';
     else
       errEl.textContent = e.message || 'Something went wrong.';
@@ -1003,7 +985,6 @@ async function doCreateAccount() {
 }
 
 async function doLogin() {
-  if (!FB_READY) { showNotConfigured(); return; }
   const username = document.getElementById('login-username').value.trim();
   const pw       = document.getElementById('login-password').value;
   const errEl    = document.getElementById('login-error');
@@ -1014,16 +995,18 @@ async function doLogin() {
   const btn = document.querySelector('#screen-login .auth-btn-primary');
   btn.textContent = 'Signing in…'; btn.disabled = true;
   try {
-    await auth.signInWithEmailAndPassword(usernameToEmail(username), pw);
+    const { error } = await _sb.auth.signInWithPassword({
+      email: usernameToEmail(username),
+      password: pw,
+    });
+    if (error) throw error;
     addRemembered(username);
     document.getElementById('login-password').value = '';
-    // onAuthStateChanged navigates to menu
+    // onAuthStateChange navigates to menu
   } catch(e) {
-    const badCodes = ['auth/user-not-found','auth/wrong-password',
-                      'auth/invalid-credential','auth/invalid-email'];
-    if (badCodes.includes(e.code))
+    if (e.message?.includes('Invalid login') || e.message?.includes('credentials'))
       errEl.textContent = 'Incorrect username or password.';
-    else if (e.code === 'auth/network-request-failed')
+    else if (e.message?.includes('network') || e.message?.includes('fetch'))
       errEl.textContent = 'Network error — check your connection.';
     else
       errEl.textContent = e.message || 'Login failed.';
@@ -1031,14 +1014,14 @@ async function doLogin() {
 }
 
 function doLogout() {
-  if (auth) auth.signOut();
+  if (_sb) _sb.auth.signOut();
   _fbUser = null; _fbCache = null;
   populateLoginScreen();
   nav('login');
 }
 
 function playAsGuest() {
-  if (auth) auth.signOut().catch(() => {});
+  if (_sb) _sb.auth.signOut().catch(() => {});
   _fbUser = null; _fbCache = null;
   updateMenuAccountIndicator();
   nav('menu');
@@ -1049,32 +1032,34 @@ async function confirmDelete() {
   const pw    = document.getElementById('acc-del-password').value;
   const errEl = document.getElementById('acc-del-error');
   errEl.textContent = '';
-  const user = auth?.currentUser;
-  if (!user || !pw) { errEl.textContent = 'Enter your password to confirm.'; return; }
+  if (!_fbUser || !pw) { errEl.textContent = 'Enter your password to confirm.'; return; }
 
   const btn = document.querySelector('#acc-delete-confirm button:last-of-type');
   if (btn) { btn.textContent = 'Deleting…'; btn.disabled = true; }
   try {
-    const cred = firebase.auth.EmailAuthProvider.credential(user.email, pw);
-    await user.reauthenticateWithCredential(cred);
-    if (db) await db.doc(`users/${user.uid}`).delete().catch(() => {});
-    removeRemembered(user.displayName);
-    await user.delete();
+    // Re-authenticate by signing in again
+    const { error: reAuthErr } = await _sb.auth.signInWithPassword({
+      email: usernameToEmail(_fbUser.username),
+      password: pw,
+    });
+    if (reAuthErr) throw { message: 'Incorrect password.' };
+    // Delete profile data
+    await _sb.from('profiles').delete().eq('id', _fbUser.id);
+    removeRemembered(_fbUser.username);
+    await _sb.auth.admin?.deleteUser?.(_fbUser.id).catch(() => {});
+    await _sb.auth.signOut();
     _fbUser = null; _fbCache = null;
     hideDeleteConfirm();
     populateLoginScreen();
     nav('login');
   } catch(e) {
-    if (e.code === 'auth/wrong-password' || e.code === 'auth/invalid-credential')
-      errEl.textContent = 'Incorrect password.';
-    else errEl.textContent = e.message || 'Deletion failed.';
+    errEl.textContent = e.message || 'Deletion failed.';
   } finally { if (btn) { btn.textContent = 'DELETE'; btn.disabled = false; } }
 }
 
 function showDeleteConfirm() {
-  const user = auth?.currentUser;
-  if (!user) return;
-  document.getElementById('acc-del-name').textContent = user.displayName || user.email;
+  if (!_fbUser) return;
+  document.getElementById('acc-del-name').textContent = _fbUser.username;
   document.getElementById('acc-del-password').value = '';
   document.getElementById('acc-del-error').textContent = '';
   document.getElementById('acc-delete-confirm').style.display = 'block';
@@ -1084,7 +1069,7 @@ function hideDeleteConfirm() {
 }
 
 function switchAccount(username) {
-  if (_fbUser?.displayName?.toLowerCase() === username.toLowerCase()) return;
+  if (_fbUser?.username?.toLowerCase() === username.toLowerCase()) return;
   doLogout();
   document.getElementById('login-username').value = username;
 }
@@ -1123,7 +1108,7 @@ function onLoginUsernameType() {
 function renderAccountList() {
   const user = _fbUser;
   document.getElementById('acc-logged-in-as').textContent =
-    user ? `Signed in as: ${user.displayName}` : 'Playing as guest';
+    user ? `Signed in as: ${user.username}` : 'Playing as guest';
   const list = document.getElementById('acc-list');
   const remembered = loadRemembered();
   if (remembered.length === 0) {
@@ -1131,7 +1116,7 @@ function renderAccountList() {
     return;
   }
   list.innerHTML = remembered.map(u => {
-    const active = user?.displayName?.toLowerCase() === u.toLowerCase();
+    const active = user?.username?.toLowerCase() === u.toLowerCase();
     return `
       <div class="acc-item ${active ? 'active-acc' : ''}" onclick="switchAccount('${escHtml(u)}')">
         <div class="acc-item-left">
@@ -1155,40 +1140,29 @@ function renderAccountList() {
 function updateMenuAccountIndicator() {
   const el = document.getElementById('acc-indicator-name');
   if (!el) return;
-  el.textContent = _fbUser?.displayName || 'GUEST';
+  el.textContent = _fbUser?.username || 'GUEST';
   el.style.color = _fbUser ? '#00ffff88' : '#ffffff33';
 }
 
 /* ════════════════════════════════════════════════════════════
-   NOT CONFIGURED FALLBACK
+   AUTH STATE LISTENER (Supabase) — drives all screen navigation
 ════════════════════════════════════════════════════════════ */
-function showNotConfigured() {
-  nav('loading');
-  document.getElementById('loading-error').style.display = 'block';
-  document.getElementById('loading-error').textContent =
-    'Firebase is not set up yet. Follow the instructions in the code, or play as guest.';
-  document.getElementById('loading-guest-btn').style.display = '';
-}
-
-/* ════════════════════════════════════════════════════════════
-   AUTH STATE LISTENER — drives all screen navigation
-════════════════════════════════════════════════════════════ */
-if (auth) {
-  auth.onAuthStateChanged(async user => {
-    _fbUser = user;
-    if (user) {
-      await loadUserCache(user.uid);
+if (_sb) {
+  _sb.auth.onAuthStateChange(async (event, session) => {
+    if (session?.user) {
+      _fbUser = session.user;
+      await loadUserCache(session.user.id);
       updateMenuAccountIndicator();
       nav('menu');
     } else {
+      _fbUser = null;
       _fbCache = null;
       populateLoginScreen();
       nav('login');
     }
   });
 } else {
-  // Firebase not configured — show fallback immediately
-  showNotConfigured();
+  nav('login');
 }
 
 /* ════════════════════════════════════════════════════════════
@@ -1665,8 +1639,9 @@ function loadStats() {
 }
 function saveStats(s) {
   if (_fbCache) _fbCache.stats = s;
-  if (db && _fbUser) db.doc(`users/${_fbUser.uid}`).update({ stats: s }).catch(() => {});
-  else { try { localStorage.setItem(STATS_KEY, JSON.stringify(s)); } catch(e) {} }
+  if (_sb && _fbUser) {
+    _sb.from('profiles').update({ stats: s }).eq('id', _fbUser.id).then(() => {});
+  } else { try { localStorage.setItem(STATS_KEY, JSON.stringify(s)); } catch(e) {} }
 }
 function loadAch() {
   if (_fbCache?.achievements) return _fbCache.achievements;
@@ -1675,8 +1650,9 @@ function loadAch() {
 }
 function saveAch(a) {
   if (_fbCache) _fbCache.achievements = a;
-  if (db && _fbUser) db.doc(`users/${_fbUser.uid}`).update({ achievements: a }).catch(() => {});
-  else { try { localStorage.setItem(ACH_KEY, JSON.stringify(a)); } catch(e) {} }
+  if (_sb && _fbUser) {
+    _sb.from('profiles').update({ achievements: a }).eq('id', _fbUser.id).then(() => {});
+  } else { try { localStorage.setItem(ACH_KEY, JSON.stringify(a)); } catch(e) {} }
 }
 
 function unlockAch(id) {
@@ -1847,7 +1823,9 @@ function clearStats() {
   localStorage.removeItem(STATS_KEY);
   localStorage.removeItem(ACH_KEY);
   if (_fbCache) { _fbCache.stats = { ...DEFAULT_STATS }; _fbCache.achievements = []; }
-  if (db && _fbUser) db.doc(`users/${_fbUser.uid}`).update({ stats: { ...DEFAULT_STATS }, achievements: [] }).catch(() => {});
+  if (_sb && _fbUser) {
+    _sb.from('profiles').update({ stats: { ...DEFAULT_STATS }, achievements: [] }).eq('id', _fbUser.id).then(() => {});
+  }
   renderStatsScreen();
 }
 
