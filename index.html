@@ -2221,26 +2221,12 @@ const music = {
   },
 
   _tryPlay(vol) {
+    if (!this._unlocked) return; // wait for first user gesture to unlock
     try {
       const a = this._getAudio();
       a.volume = vol;
-      a.play().catch(() => {}); // silently fail — _unlockOnInteraction will retry
+      a.play().catch(() => {});
     } catch(e) {}
-  },
-
-  _unlockOnInteraction() {
-    // Pre-unlock the audio element within the user gesture so async .play() calls work later
-    const a = this._getAudio();
-    const pending = this._wantTrack;
-    const vol = pending === 'game' ? 0.07 : 0.22;
-    a.volume = 0;
-    const p = a.play();
-    if (p) p.then(() => {
-      if (!pending) { a.pause(); return; }
-      a.volume = vol;
-      // already playing — just restore volume
-    }).catch(() => {});
-    else if (pending) { a.volume = vol; }
   },
 
   stop() {
@@ -5015,10 +5001,19 @@ handleResize();
 
 // Unlock audio on first user gesture (browsers block autoplay until then)
 function _unlockAudio() {
-  music._unlockOnInteraction();
-  document.removeEventListener('click', _unlockAudio);
-  document.removeEventListener('keydown', _unlockAudio);
-  document.removeEventListener('touchstart', _unlockAudio);
+  const a = music._getAudio();
+  // Silently play then pause — this unlocks the element so future async .play() calls work
+  a.muted = true;
+  const p = a.play();
+  if (p) p.then(() => {
+    a.pause();
+    a.muted = false;
+    a.currentTime = 0;
+    music._unlocked = true;
+    // Start whichever track was pending when the page first loaded
+    if (music._wantTrack === 'game') music._tryPlay(0.07);
+    else music._tryPlay(0.22);
+  }).catch(() => { a.muted = false; });
 }
 document.addEventListener('click',      _unlockAudio, { once: true });
 document.addEventListener('keydown',    _unlockAudio, { once: true });
