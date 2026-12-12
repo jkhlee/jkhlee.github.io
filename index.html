@@ -1953,11 +1953,11 @@ function nav(screenId) {
     if (tov) tov.classList.remove('visible');
   }
 
-  if (screenId === 'menu')     { stopGame(); startMenuAnimation(); updateMenuAccountIndicator(); music.startMenu(); }
-  if (screenId === 'login')    { music.startMenu(); }
-  if (screenId === 'mode')     { if (!_selectedBot) { _selectedBot = BOTS[0]; game.opponent = BOTS[0].id; } renderModeBotGrid(); }
-  if (screenId === 'game')     { music.startGame(); }
-  if (screenId === 'gameover') { music.startMenu(); }
+  if (screenId === 'menu')     { stopGame(); startMenuAnimation(); updateMenuAccountIndicator(); try{music.startMenu();}catch(e){} }
+  if (screenId === 'login')    { try{music.startMenu();}catch(e){} }
+  if (screenId === 'mode')     { try{ if (!_selectedBot) { _selectedBot = BOTS[0]; game.opponent = BOTS[0].id; } renderModeBotGrid(); }catch(e){} }
+  if (screenId === 'game')     { try{music.startGame();}catch(e){} }
+  if (screenId === 'gameover') { try{music.startMenu();}catch(e){} }
   if (screenId === 'stats')    { syncActiveSkin(); renderStatsScreen(); window.scrollTo(0,0); document.body.classList.add('stats-active'); }
   if (screenId !== 'stats')   { document.body.classList.remove('stats-active'); }
   if (screenId === 'settings') { renderSettingsScreen(); }
