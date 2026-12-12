@@ -8,7 +8,7 @@
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <style>
 *,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
-body{background:#0a0a0f;color:#e0e0e0;font-family:'Segoe UI',system-ui,sans-serif;display:flex;justify-content:center;align-items:center;min-height:100vh;overflow-x:hidden;overflow-y:auto;user-select:none}
+body{background:radial-gradient(ellipse at center,#12122a 0%,#05050f 70%);color:#e0e0e0;font-family:'Segoe UI',system-ui,sans-serif;display:flex;justify-content:center;align-items:center;min-height:100vh;overflow-x:hidden;overflow-y:auto;user-select:none}
 #scale-wrapper{transform-origin:top center}
 #app{position:relative;width:900px;display:flex;flex-direction:column;align-items:center}
 .screen{display:none;width:900px;min-height:580px;position:relative;flex-direction:column;align-items:center;justify-content:center}
@@ -2207,30 +2207,35 @@ const music = {
     if (this._track === 'menu') return;
     this.stop();
     this._track = 'menu';
-    try {
-      const a = this._getAudio();
-      a.volume = 0.22;
-      a.play().catch(() => {
-        // Autoplay blocked — fallback to procedural
-        setTimeout(() => this._playMenuBar(), 200);
-      });
-    } catch(e) {
-      setTimeout(() => this._playMenuBar(), 200);
-    }
+    this._wantTrack = 'menu';
+    this._tryPlay(0.22);
   },
 
   startGame() {
     if (this._track === 'game') return;
     this.stop();
     this._track = 'game';
-    // Fade menu music down during gameplay
+    this._wantTrack = 'game';
+    this._tryPlay(0.07);
+  },
+
+  _tryPlay(vol) {
     try {
       const a = this._getAudio();
-      a.volume = 0.07;
-      a.play().catch(() => setTimeout(() => this._playGameBar(), 100));
-    } catch(e) {
-      setTimeout(() => this._playGameBar(), 100);
-    }
+      a.volume = vol;
+      a.play().catch(() => {}); // silently fail — _unlockOnInteraction will retry
+    } catch(e) {}
+  },
+
+  _unlockOnInteraction() {
+    // Called on first click/keydown — retries the pending track
+    if (!this._wantTrack) return;
+    const vol = this._wantTrack === 'menu' ? 0.22 : 0.07;
+    try {
+      const a = this._getAudio();
+      a.volume = vol;
+      a.play().catch(() => {});
+    } catch(e) {}
   },
 
   stop() {
@@ -2239,6 +2244,7 @@ const music = {
     clearTimeout(this._timeout);
     if (this._audio) { this._audio.pause(); }
     this._track = null;
+    this._wantTrack = null;
   },
 };
 
@@ -4998,26 +5004,27 @@ function handleResize() {
   const wrap = document.getElementById('scale-wrapper');
   const vw = window.innerWidth;
   const vh = window.innerHeight;
-  // Scale to fill viewport — fit by width or height, whichever is tighter
-  const scW = vw / 920;
-  const scH = vh / 600;
-  const sc = Math.min(scW, scH); // scale to fill viewport in both directions
-  if (sc < 1) {
-    wrap.style.transform = `scale(${sc})`;
-    wrap.style.transformOrigin = 'top center';
-    // Set body height to scaled game height so it's vertically centerable
-    document.body.style.minHeight = '100vh';
-    document.body.style.alignItems = 'center';
-    document.body.style.paddingTop = `${Math.max(0, (vh - 600 * sc) / 2)}px`;
-  } else {
-    wrap.style.transform = '';
-    wrap.style.transformOrigin = '';
-    document.body.style.paddingTop = '';
-    document.body.style.alignItems = 'center';
-  }
+  const sc = Math.min(vw / 920, vh / 600); // always fill — scales both up and down
+  wrap.style.transform = `scale(${sc})`;
+  wrap.style.transformOrigin = 'top center';
+  const scaledH = 600 * sc;
+  document.body.style.paddingTop = `${Math.max(0, (vh - scaledH) / 2)}px`;
+  document.body.style.minHeight = '100vh';
+  document.body.style.alignItems = 'center';
 }
 window.addEventListener('resize', handleResize);
 handleResize();
+
+// Unlock audio on first user gesture (browsers block autoplay until then)
+function _unlockAudio() {
+  music._unlockOnInteraction();
+  document.removeEventListener('click', _unlockAudio);
+  document.removeEventListener('keydown', _unlockAudio);
+  document.removeEventListener('touchstart', _unlockAudio);
+}
+document.addEventListener('click',      _unlockAudio, { once: true });
+document.addEventListener('keydown',    _unlockAudio, { once: true });
+document.addEventListener('touchstart', _unlockAudio, { once: true });
 
 /* ════════════════════════════════════════════════════════════
    INIT
