@@ -10,12 +10,13 @@
 <script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-firestore-compat.js"></script>
 <style>
 *,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
-body{background:#0a0a0f;color:#e0e0e0;font-family:'Segoe UI',system-ui,sans-serif;display:flex;justify-content:center;align-items:flex-start;min-height:100vh;overflow-x:hidden;overflow-y:auto;user-select:none}
+body{background:#0a0a0f;color:#e0e0e0;font-family:'Segoe UI',system-ui,sans-serif;display:flex;justify-content:center;align-items:center;min-height:100vh;overflow-x:hidden;overflow-y:auto;user-select:none}
 #scale-wrapper{transform-origin:top center}
 #app{position:relative;width:900px;display:flex;flex-direction:column;align-items:center}
 .screen{display:none;width:900px;min-height:580px;position:relative;flex-direction:column;align-items:center;justify-content:center}
 .screen.active{display:flex}
 /* Stats screen: scrollable, not centered */
+body.stats-active{align-items:flex-start}
 #screen-stats.active{justify-content:flex-start;padding:28px 36px 60px;overflow-y:visible;min-height:auto}
 
 /* ── MENU ── */
@@ -1742,7 +1743,8 @@ function nav(screenId) {
   if (screenId === 'menu')     { stopGame(); startMenuAnimation(); updateMenuAccountIndicator(); music.startMenu(); }
   if (screenId === 'game')     { music.startGame(); }
   if (screenId === 'gameover') { music.startMenu(); }
-  if (screenId === 'stats')    { syncActiveSkin(); renderStatsScreen(); window.scrollTo(0,0); }
+  if (screenId === 'stats')    { syncActiveSkin(); renderStatsScreen(); window.scrollTo(0,0); document.body.classList.add('stats-active'); }
+  if (screenId !== 'stats')   { document.body.classList.remove('stats-active'); }
   if (screenId === 'settings') { renderSettingsScreen(); }
   if (screenId === 'accounts') renderAccountList();
   if (screenId === 'login')    populateLoginScreen();
@@ -4539,11 +4541,14 @@ function handleResize() {
   if (sc < 1) {
     wrap.style.transform = `scale(${sc})`;
     wrap.style.transformOrigin = 'top center';
-    document.body.style.height = `${600 * sc}px`;
-    document.body.style.alignItems = 'flex-start';
+    // Set body height to scaled game height so it's vertically centerable
+    document.body.style.minHeight = '100vh';
+    document.body.style.alignItems = 'center';
+    document.body.style.paddingTop = `${Math.max(0, (vh - 600 * sc) / 2)}px`;
   } else {
     wrap.style.transform = '';
-    document.body.style.height = '';
+    wrap.style.transformOrigin = '';
+    document.body.style.paddingTop = '';
     document.body.style.alignItems = 'center';
   }
 }
@@ -4870,10 +4875,18 @@ function tutLoop(ts) {
   tutState.animId = requestAnimationFrame(tutLoop);
 }
 
-// Auto-launch tutorial for new players
+// Auto-launch tutorial for new players — only if localStorage is actually writable
 function checkAutoTutorial() {
-  if (!safeLocalGet(TUT_KEY)) {
-    setTimeout(() => startTutorial(true), 400);
+  try {
+    const testKey = '__pong_ls_test__';
+    localStorage.setItem(testKey, '1');
+    localStorage.removeItem(testKey);
+    // localStorage works — now check if tutorial has been seen
+    if (!safeLocalGet(TUT_KEY)) {
+      setTimeout(() => startTutorial(true), 400);
+    }
+  } catch(e) {
+    // localStorage blocked (data: URL, incognito, etc.) — don't auto-open
   }
 }
 
@@ -4971,7 +4984,7 @@ function showBotSpeech(text) {
 /* ════════════════════════════════════════════════════════════
    TOURNAMENT SYSTEM
 ════════════════════════════════════════════════════════════ */
-const tmt = { seriesLen: 3, opp: '2p', p1Wins: 0, p2Wins: 0, gamesPlayed: 0, active: false, bot: null };
+const tmt = { seriesLen: 3, opp: 'bot', p1Wins: 0, p2Wins: 0, gamesPlayed: 0, active: false, bot: null };
 
 function selectTmtLen(n) {
   tmt.seriesLen = n;
