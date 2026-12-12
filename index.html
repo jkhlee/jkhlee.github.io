@@ -10,23 +10,29 @@
 <script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-firestore-compat.js"></script>
 <style>
 *,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
-body{background:#0a0a0f;color:#e0e0e0;font-family:'Segoe UI',system-ui,sans-serif;display:flex;justify-content:center;align-items:center;min-height:100vh;overflow:hidden;user-select:none}
+body{background:#0a0a0f;color:#e0e0e0;font-family:'Segoe UI',system-ui,sans-serif;display:flex;justify-content:center;align-items:flex-start;min-height:100vh;overflow-x:hidden;overflow-y:auto;user-select:none}
 #scale-wrapper{transform-origin:top center}
 #app{position:relative;width:900px;display:flex;flex-direction:column;align-items:center}
 .screen{display:none;width:900px;min-height:580px;position:relative;flex-direction:column;align-items:center;justify-content:center}
 .screen.active{display:flex}
+/* Stats screen: scrollable, not centered */
+#screen-stats.active{justify-content:flex-start;padding:28px 36px 60px;overflow-y:visible;min-height:auto}
 
 /* ── MENU ── */
 #screen-menu{overflow:hidden}
 #menu-canvas{position:absolute;top:0;left:0;width:900px;height:580px}
-.menu-content{position:relative;z-index:2;display:flex;flex-direction:column;align-items:center;gap:10px}
-.title-main{font-size:90px;font-weight:900;letter-spacing:14px;background:linear-gradient(135deg,#00ffff,#0055ff,#ff00ff);-webkit-background-clip:text;-webkit-text-fill-color:transparent;background-clip:text;filter:drop-shadow(0 0 30px #00ffff99);line-height:1}
-.title-sub{font-size:13px;letter-spacing:7px;color:#ffffff55;text-transform:uppercase;margin-bottom:28px}
-.menu-btn{width:230px;padding:14px 0;border:none;border-radius:3px;font-size:14px;font-weight:700;letter-spacing:3px;text-transform:uppercase;cursor:pointer;transition:all .15s}
-.mbp{background:linear-gradient(135deg,#00ffff1a,#00ffff33);border:1.5px solid #00ffff99;color:#00ffff;box-shadow:0 0 20px #00ffff22}
-.mbp:hover{background:linear-gradient(135deg,#00ffff33,#00ffff55);box-shadow:0 0 35px #00ffff55;transform:translateY(-2px)}
-.mbs{background:transparent;border:1.5px solid #ffffff22;color:#aaa}
-.mbs:hover{border-color:#ffffff44;color:#ddd;background:#ffffff08;transform:translateY(-1px)}
+.menu-content{position:relative;z-index:2;display:flex;flex-direction:column;align-items:center;gap:0;padding:30px 50px 24px}
+.title-main{font-size:88px;font-weight:900;letter-spacing:14px;background:linear-gradient(135deg,#00ffff,#0055ff,#ff00ff);-webkit-background-clip:text;-webkit-text-fill-color:transparent;background-clip:text;filter:drop-shadow(0 0 30px #00ffff99);line-height:1}
+.title-sub{font-size:12px;letter-spacing:7px;color:#ffffff44;text-transform:uppercase;margin-bottom:22px}
+/* Menu grid: 2 columns of buttons + 1 large primary */
+.menu-primary{width:100%;margin-bottom:12px}
+.menu-btn-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px;width:100%}
+.menu-btn{width:100%;padding:13px 0;border:none;border-radius:4px;font-size:12px;font-weight:700;letter-spacing:2.5px;text-transform:uppercase;cursor:pointer;transition:all .15s;display:flex;align-items:center;justify-content:center;gap:8px}
+.mbp{background:linear-gradient(135deg,#00ffff18,#00ffff30);border:1.5px solid #00ffff88;color:#00ffff;box-shadow:0 0 20px #00ffff22;padding:16px 0;font-size:16px;letter-spacing:4px}
+.mbp:hover{background:linear-gradient(135deg,#00ffff33,#00ffff55);box-shadow:0 0 40px #00ffff55;transform:translateY(-2px)}
+.mbs{background:#ffffff06;border:1.5px solid #ffffff18;color:#999}
+.mbs:hover{border-color:#ffffff38;color:#ddd;background:#ffffff10;transform:translateY(-1px)}
+.menu-btn-icon{font-size:14px}
 
 /* ── COMMON ── */
 .back-btn{position:absolute;top:18px;left:20px;background:transparent;border:1px solid #ffffff22;color:#777;padding:7px 14px;border-radius:3px;cursor:pointer;font-size:12px;letter-spacing:1px;transition:all .15s}
@@ -125,7 +131,7 @@ body{background:#0a0a0f;color:#e0e0e0;font-family:'Segoe UI',system-ui,sans-seri
 .clear-btn{padding:8px 20px;border:1px solid #ff444433;border-radius:3px;background:transparent;color:#ff4444aa;font-size:11px;letter-spacing:2px;cursor:pointer;transition:all .15s;text-transform:uppercase}
 .clear-btn:hover{border-color:#ff4444;color:#ff4444}
 /* Stats close button */
-.stats-close-btn{position:fixed;top:12px;right:16px;width:36px;height:36px;border-radius:50%;border:2px solid #ffffff33;background:#ffffff0d;color:#fff;font-size:18px;font-weight:700;cursor:pointer;display:flex;align-items:center;justify-content:center;transition:all .15s;z-index:20;line-height:1}
+.stats-close-btn{position:sticky;top:0;align-self:flex-end;width:36px;height:36px;border-radius:50%;border:2px solid #ffffff33;background:#0a0a0fee;color:#fff;font-size:18px;font-weight:700;cursor:pointer;display:flex;align-items:center;justify-content:center;transition:all .15s;z-index:20;line-height:1;margin-bottom:-36px}
 .stats-close-btn:hover{background:#ff444422;border-color:#ff4444;color:#ff4444;transform:scale(1.1)}
 /* Skin cards */
 .skin-card{background:#ffffff07;border:1px solid #ffffff10;border-radius:6px;padding:10px 8px;text-align:center;cursor:pointer;transition:all .18s;position:relative}
@@ -146,8 +152,8 @@ body{background:#0a0a0f;color:#e0e0e0;font-family:'Segoe UI',system-ui,sans-seri
 #rank-ladder{background:#ffffff04;border:1px solid #ffffff08;border-radius:6px;padding:8px 12px;margin:0 0 10px}
 #rank-ladder-tiers{display:flex;flex-wrap:wrap;gap:4px;justify-content:center;margin-top:4px}
 .rank-pip{padding:3px 9px;border:1px solid;border-radius:3px;font-size:10px;letter-spacing:.5px;opacity:.7}
-/* Title select overlay */
-#title-select-overlay{display:none;position:absolute;top:0;left:0;width:100%;height:100%;background:#08080fec;backdrop-filter:blur(8px);z-index:50;align-items:center;justify-content:center}
+/* Title select overlay — fixed to viewport so stats scroll doesn't affect it */
+#title-select-overlay{display:none;position:fixed;top:0;left:0;width:100%;height:100%;background:#08080fec;backdrop-filter:blur(8px);z-index:9999;align-items:center;justify-content:center}
 #title-select-overlay.visible{display:flex}
 #title-select-panel{background:#0d0d1a;border:1px solid #ffffff14;border-radius:10px;padding:18px;max-width:760px;width:100%;text-align:center;max-height:520px;overflow-y:auto}
 #title-select-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-top:6px}
@@ -248,6 +254,15 @@ body{background:#0a0a0f;color:#e0e0e0;font-family:'Segoe UI',system-ui,sans-seri
 .acc-switch-btn{padding:5px 11px;border:1px solid #ffffff20;border-radius:3px;background:transparent;color:#777;font-size:10px;cursor:pointer;transition:all .15s;letter-spacing:1px;text-transform:uppercase}
 .acc-switch-btn:hover{border-color:#00ffff55;color:#00ffff}
 
+/* ── CONTROLS REMAP ── */
+.ctrl-remap-btn{padding:6px 14px;border:1.5px solid #ffffff22;border-radius:4px;background:#ffffff08;color:#ccc;font-size:11px;font-weight:700;letter-spacing:1px;cursor:pointer;min-width:120px;text-align:center;transition:all .15s;text-transform:none}
+.ctrl-remap-btn:hover{border-color:#00ffff44;color:#00ffff}
+.ctrl-remap-btn.listening{border-color:#ff9600;color:#ff9600;animation:pulse .6s infinite alternate}
+@keyframes pulse{from{opacity:1}to{opacity:.4}}
+/* ── BOT CARDS ── */
+.bot-card{background:#ffffff07;border:1.5px solid #ffffff12;border-radius:8px;padding:10px 6px;text-align:center;cursor:pointer;transition:all .15s}
+.bot-card:hover{background:#ffffff12;border-color:#ffffff28;transform:translateY(-2px)}
+.bot-card.bot-selected{border-color:#00ffff55;background:#00ffff08}
 /* ── TUTORIAL ── */
 #screen-tutorial{position:relative;padding:0}
 #tut-canvas{display:block;border:2px solid #ffffff28;border-radius:2px;box-shadow:0 0 0 1px #ffffff08,0 0 30px #00ffff18}
@@ -348,16 +363,20 @@ body{background:#0a0a0f;color:#e0e0e0;font-family:'Segoe UI',system-ui,sans-seri
     <span id="acc-indicator-name"></span>
     <button class="acc-switch-btn" onclick="nav('accounts')">ACCOUNTS</button>
   </div>
-  <div class="menu-content">
+  <div class="menu-content" style="width:100%;max-width:560px">
     <div class="title-main">PONG+</div>
     <div class="title-sub">Advanced Edition</div>
-    <button class="menu-btn mbp" onclick="nav('mode')">PLAY</button>
-    <button class="menu-btn mbs" onclick="quickPlay()" title="Start with last used settings" style="font-size:12px;letter-spacing:2px">QUICK PLAY ▶</button>
-    <button class="menu-btn mbs" onclick="nav('settings')">SETTINGS</button>
-    <button class="menu-btn mbs" onclick="nav('tournament')">TOURNAMENT</button>
-    <button class="menu-btn mbs" onclick="nav('howto')">HOW TO PLAY</button>
-    <button class="menu-btn mbs" onclick="startTutorial()" id="tut-menu-btn">TUTORIAL</button>
-    <button class="menu-btn mbs" onclick="nav('stats')">STATS &amp; ACHIEVEMENTS</button>
+    <div class="menu-primary">
+      <button class="menu-btn mbp" onclick="nav('mode')" style="width:100%">▶ PLAY</button>
+    </div>
+    <div class="menu-btn-grid">
+      <button class="menu-btn mbs" onclick="quickPlay()"><span class="menu-btn-icon">⚡</span>QUICK PLAY</button>
+      <button class="menu-btn mbs" onclick="nav('tournament')"><span class="menu-btn-icon">🏆</span>TOURNAMENT</button>
+      <button class="menu-btn mbs" onclick="nav('stats')"><span class="menu-btn-icon">📊</span>STATS</button>
+      <button class="menu-btn mbs" onclick="nav('settings')"><span class="menu-btn-icon">⚙️</span>SETTINGS</button>
+      <button class="menu-btn mbs" onclick="startTutorial(true)" id="tut-menu-btn"><span class="menu-btn-icon">🎓</span>TUTORIAL</button>
+      <button class="menu-btn mbs" onclick="nav('howto')"><span class="menu-btn-icon">📖</span>HOW TO PLAY</button>
+    </div>
   </div>
 </div>
 
@@ -469,6 +488,21 @@ body{background:#0a0a0f;color:#e0e0e0;font-family:'Segoe UI',system-ui,sans-seri
     <div class="setting-row">
       <div><div class="setting-label">P2 Paddle Skin</div><div class="setting-desc">Player 2 color in Local 2P mode</div></div>
       <div class="theme-selector" id="p2-skin-selector" style="flex-wrap:wrap;gap:4px"></div>
+    </div>
+
+    <div class="settings-section">🎮 PLAYER 2 CONTROLS</div>
+    <div style="font-size:10px;color:#555;margin-bottom:8px">Click a binding then press any key to remap</div>
+    <div class="setting-row">
+      <div><div class="setting-label">P2 Up</div><div class="setting-desc">Move paddle up</div></div>
+      <button class="ctrl-remap-btn" id="ctrl-p2Up" onclick="startRemap('p2Up')"></button>
+    </div>
+    <div class="setting-row">
+      <div><div class="setting-label">P2 Down</div><div class="setting-desc">Move paddle down</div></div>
+      <button class="ctrl-remap-btn" id="ctrl-p2Down" onclick="startRemap('p2Down')"></button>
+    </div>
+    <div class="setting-row">
+      <div><div class="setting-label">P2 Charge</div><div class="setting-desc">Hold to charge shot</div></div>
+      <button class="ctrl-remap-btn" id="ctrl-p2Charge" onclick="startRemap('p2Charge')"></button>
     </div>
 
     <div class="settings-section" style="margin-top:20px">⚡ EXTRA OPTIONS</div>
@@ -732,8 +766,8 @@ body{background:#0a0a0f;color:#e0e0e0;font-family:'Segoe UI',system-ui,sans-seri
 <div id="screen-tournament" class="screen">
   <button class="back-btn" onclick="nav('menu')">← BACK</button>
   <div class="screen-title">TOURNAMENT</div>
-  <div id="tmt-setup" style="display:flex;flex-direction:column;align-items:center;gap:14px;width:100%;max-width:500px">
-    <div style="font-size:11px;color:#555;letter-spacing:2px">LOCAL BEST-OF SERIES</div>
+  <div id="tmt-setup" style="display:flex;flex-direction:column;align-items:center;gap:14px;width:100%;max-width:700px">
+    <div style="font-size:11px;color:#555;letter-spacing:2px">RANDOMISED MODES · NAMED BOTS · BEST-OF SERIES</div>
     <div style="display:flex;gap:10px;align-items:center">
       <span style="font-size:12px;color:#777">SERIES LENGTH:</span>
       <div style="display:flex;gap:6px">
@@ -743,13 +777,18 @@ body{background:#0a0a0f;color:#e0e0e0;font-family:'Segoe UI',system-ui,sans-seri
       </div>
     </div>
     <div style="display:flex;gap:10px;align-items:center">
-      <span style="font-size:12px;color:#777">OPPONENT:</span>
-      <div style="display:flex;gap:6px;flex-wrap:wrap">
-        <div class="tmt-opp-opt theme-opt selected" data-opp="2p" onclick="selectTmtOpp('2p')">2P LOCAL</div>
-        <div class="tmt-opp-opt theme-opt" data-opp="easy" onclick="selectTmtOpp('easy')">AI EASY</div>
-        <div class="tmt-opp-opt theme-opt" data-opp="medium" onclick="selectTmtOpp('medium')">AI MEDIUM</div>
-        <div class="tmt-opp-opt theme-opt" data-opp="hard" onclick="selectTmtOpp('hard')">AI HARD</div>
-        <div class="tmt-opp-opt theme-opt" data-opp="god" onclick="selectTmtOpp('god')">AI GOD</div>
+      <span style="font-size:12px;color:#777">FORMAT:</span>
+      <div style="display:flex;gap:6px">
+        <div class="tmt-opp-opt theme-opt selected" data-opp="bot" onclick="selectTmtOpp('bot')">VS BOT</div>
+        <div class="tmt-opp-opt theme-opt" data-opp="2p" onclick="selectTmtOpp('2p')">2P LOCAL</div>
+      </div>
+    </div>
+    <div id="tmt-bot-section" style="width:100%">
+      <div style="font-size:10px;letter-spacing:2px;color:#555;margin-bottom:8px;text-align:center">CHOOSE YOUR OPPONENT</div>
+      <div id="tmt-bot-grid" style="display:grid;grid-template-columns:repeat(6,1fr);gap:8px;width:100%"></div>
+      <div style="margin-top:12px;background:#0d0d1a;border:1px solid #ffffff14;border-radius:8px;padding:12px 16px;text-align:center">
+        <div id="tmt-bot-name" style="font-size:14px;font-weight:800;color:#00ffff;letter-spacing:2px;margin-bottom:6px"></div>
+        <div id="tmt-bot-desc" style="font-size:11px;color:#777;line-height:1.6"></div>
       </div>
     </div>
     <button class="start-btn" onclick="startTournament()">START SERIES</button>
@@ -1145,6 +1184,14 @@ const PADDLE_SPEED = 7;
 /* ════════════════════════════════════════════════════════════
    SETTINGS
 ════════════════════════════════════════════════════════════ */
+// Player 2 controls — fully remappable
+const controls = {
+  p2Up:     'ArrowUp',
+  p2Down:   'ArrowDown',
+  p2Charge: 'ArrowLeft',
+};
+const CONTROL_DEFAULTS = { p2Up:'ArrowUp', p2Down:'ArrowDown', p2Charge:'ArrowLeft' };
+
 const settings = {
   physics: true,
   shake: true,
@@ -1692,8 +1739,11 @@ function nav(screenId) {
     if (tov) tov.classList.remove('visible');
   }
 
-  if (screenId === 'menu')     { stopGame(); startMenuAnimation(); updateMenuAccountIndicator(); }
-  if (screenId === 'stats')    { syncActiveSkin(); renderStatsScreen(); }
+  if (screenId === 'menu')     { stopGame(); startMenuAnimation(); updateMenuAccountIndicator(); music.startMenu(); }
+  if (screenId === 'game')     { music.startGame(); }
+  if (screenId === 'gameover') { music.startMenu(); }
+  if (screenId === 'stats')    { syncActiveSkin(); renderStatsScreen(); window.scrollTo(0,0); }
+  if (screenId === 'settings') { renderSettingsScreen(); }
   if (screenId === 'accounts') renderAccountList();
   if (screenId === 'login')    populateLoginScreen();
 }
@@ -1761,6 +1811,49 @@ function selectArena(a) {
   document.querySelectorAll('.arena-opt').forEach(el => el.classList.toggle('selected', el.dataset.arena === a));
 }
 
+const KEY_DISPLAY = {
+  ArrowUp:'↑ Up', ArrowDown:'↓ Down', ArrowLeft:'← Left', ArrowRight:'→ Right',
+  ShiftLeft:'L-Shift', ShiftRight:'R-Shift', ControlLeft:'L-Ctrl', ControlRight:'R-Ctrl',
+  Space:'Space', Enter:'Enter', Tab:'Tab',
+};
+function keyLabel(code) {
+  if (KEY_DISPLAY[code]) return KEY_DISPLAY[code];
+  if (code.startsWith('Key')) return code.slice(3);
+  if (code.startsWith('Digit')) return code.slice(5);
+  return code;
+}
+
+let _remapTarget = null, _remapListener = null;
+function startRemap(which) {
+  if (_remapTarget === which) { stopRemap(); return; }
+  stopRemap();
+  _remapTarget = which;
+  const btn = document.getElementById('ctrl-' + which);
+  if (btn) { btn.classList.add('listening'); btn.textContent = 'Press any key…'; }
+  _remapListener = (e) => {
+    e.preventDefault();
+    if (e.code === 'Escape') { stopRemap(); return; }
+    controls[which] = e.code;
+    stopRemap();
+    updateControlDisplay();
+  };
+  window.addEventListener('keydown', _remapListener, { once:true });
+}
+function stopRemap() {
+  if (_remapListener) { window.removeEventListener('keydown', _remapListener); _remapListener = null; }
+  if (_remapTarget) {
+    const btn = document.getElementById('ctrl-' + _remapTarget);
+    if (btn) btn.classList.remove('listening');
+    _remapTarget = null;
+  }
+}
+function updateControlDisplay() {
+  ['p2Up','p2Down','p2Charge'].forEach(k => {
+    const btn = document.getElementById('ctrl-' + k);
+    if (btn) btn.textContent = keyLabel(controls[k]);
+  });
+}
+
 function selectP2Skin(id) {
   _p2SkinId = id;
   document.querySelectorAll('[id^="p2sk-"]').forEach(el => {
@@ -1791,6 +1884,7 @@ function renderSettingsScreen() {
       `<div onclick="selectP2Skin('${sk.id}')" style="padding:5px 10px;border-radius:3px;font-size:10px;font-weight:700;letter-spacing:1.5px;cursor:pointer;border:1.5px solid ${sk.id===_p2SkinId?'#00ffff88':'#ffffff22'};background:${sk.id===_p2SkinId?'#00ffff15':'transparent'};color:${sk.id===_p2SkinId?'#00ffff':'#aaa'}" id="p2sk-${sk.id}">${sk.icon} ${sk.name.toUpperCase()}</div>`
     ).join('');
   }
+  if (typeof updateControlDisplay === 'function') updateControlDisplay();
   updateExtraOptionsWarning();
 }
 
@@ -1833,6 +1927,89 @@ const audio = {
   charge:  () => playTone(180, 1100, 0.22, 0.30, 'sawtooth'),
   draft:   () => playTone(440, 880, 0.15, 0.25, 'sine'),
   bumper:  () => playTone(600, 300, 0.10, 0.25, 'triangle'),
+};
+
+/* ════════════════════════════════════════════════════════════
+   MUSIC SYSTEM — procedural looping background tracks
+════════════════════════════════════════════════════════════ */
+const music = {
+  _nodes: [],
+  _timeout: null,
+  _track: null,
+  _vol: 0.18,
+
+  stop() {
+    this._nodes.forEach(n => { try { n.stop(); } catch(e){} });
+    this._nodes = [];
+    clearTimeout(this._timeout);
+    this._track = null;
+  },
+
+  _note(freq, start, dur, vol, type='sine', attack=0.04, release=0.1) {
+    if (!settings.sound) return;
+    try {
+      const ac = getAC(); if (!ac) return;
+      const o = ac.createOscillator();
+      const g = ac.createGain();
+      o.connect(g); g.connect(ac.destination);
+      o.type = type;
+      o.frequency.setValueAtTime(freq, ac.currentTime + start);
+      g.gain.setValueAtTime(0, ac.currentTime + start);
+      g.gain.linearRampToValueAtTime(vol, ac.currentTime + start + attack);
+      g.gain.setValueAtTime(vol, ac.currentTime + start + dur - release);
+      g.gain.linearRampToValueAtTime(0, ac.currentTime + start + dur);
+      o.start(ac.currentTime + start);
+      o.stop(ac.currentTime + start + dur + 0.01);
+      this._nodes.push(o);
+    } catch(e) {}
+  },
+
+  // Ambient chill menu track — arpeggio over Dm chord, slow and dreamy
+  _playMenuBar() {
+    if (!settings.sound || this._track !== 'menu') return;
+    const v = this._vol;
+    // Bass drone
+    this._note(73.4, 0,    3.6, v*0.5, 'sine');
+    this._note(73.4, 3.6,  3.6, v*0.5, 'sine');
+    // Arpeggio (D minor pentatonic: D F A C D)
+    const arp = [293.7, 349.2, 440, 523.3, 587.3, 523.3, 440, 349.2];
+    arp.forEach((f,i) => this._note(f, i*0.44, 0.52, v*0.35, 'triangle', 0.02, 0.15));
+    // Pad (held chord)
+    [[220, 261.6, 329.6]].flat().forEach(f => this._note(f, 0.1, 6.8, v*0.12, 'sine', 0.3, 0.8));
+    this._timeout = setTimeout(() => this._playMenuBar(), 7200);
+  },
+
+  // Gameplay track — driving pulse, minor key
+  _playGameBar() {
+    if (!settings.sound || this._track !== 'game') return;
+    const v = this._vol * 0.7;
+    const BPM = 128, B = 60000 / BPM;
+    // Kick on 1, 3
+    [0, B*2].forEach(t => this._note(60, t/1000, 0.18, v*0.9, 'sine', 0.001, 0.05));
+    // Hi-hat every beat
+    for (let i=0;i<4;i++) this._note(880+Math.random()*200, (B*i)/1000, 0.08, v*0.15, 'square', 0.001, 0.04);
+    // Bass line (Am)
+    const bass = [110, 110, 123.5, 110, 130.8, 110, 123.5, 98];
+    bass.forEach((f,i) => this._note(f, (B*i*0.5)/1000, B*0.4/1000, v*0.5, 'sawtooth', 0.01, 0.08));
+    // Lead melody (sparse)
+    [[440,0],[523.3,B*1.5],[493.9,B*2.5],[392,B*3]].forEach(([f,t]) =>
+      this._note(f, t/1000, B*0.35/1000, v*0.3, 'square', 0.02, 0.1));
+    this._timeout = setTimeout(() => this._playGameBar(), B*4);
+  },
+
+  startMenu() {
+    if (this._track === 'menu') return;
+    this.stop();
+    this._track = 'menu';
+    setTimeout(() => this._playMenuBar(), 200);
+  },
+
+  startGame() {
+    if (this._track === 'game') return;
+    this.stop();
+    this._track = 'game';
+    setTimeout(() => this._playGameBar(), 100);
+  },
 };
 
 /* ════════════════════════════════════════════════════════════
@@ -3520,7 +3697,7 @@ function resumeGame() { if (game.paused) pauseGame(); }
 document.addEventListener('keydown', e => {
   game.keys[e.code] = true;
   if (e.code === 'Escape' && document.getElementById('screen-game').classList.contains('active')) pauseGame();
-  if (['BracketLeft','Quote','Space'].includes(e.code)) e.preventDefault();
+  if (['BracketLeft','Quote','Space','ArrowUp','ArrowDown','ArrowLeft'].includes(e.code)) e.preventDefault();
   // Draft picks
   if (game.draftActive) {
     if (e.code === 'Digit1') draftPick('p1', 0);
@@ -3552,11 +3729,11 @@ document.addEventListener('keydown', e => {
       game.p1.lastDownPress = now;
     }
     if (game.opponent === '2p') {
-      if (e.code === 'BracketLeft') {
+      if (e.code === controls.p2Up) {
         if (now - game.p2.lastUpPress < DBL) executeDash(game.p2, -1);
         game.p2.lastUpPress = now;
       }
-      if (e.code === 'Quote') {
+      if (e.code === controls.p2Down) {
         if (now - game.p2.lastDownPress < DBL) executeDash(game.p2, 1);
         game.p2.lastDownPress = now;
       }
@@ -3568,7 +3745,7 @@ document.addEventListener('visibilitychange', () => {
 });
 document.addEventListener('keyup', e => {
   if (e.code === 'ShiftLeft' && game.running && !game.paused) tryChargeRelease(game.p1);
-  if (e.code === 'ShiftRight' && game.running && !game.paused && game.opponent === '2p') tryChargeRelease(game.p2);
+  if (e.code === controls.p2Charge && game.running && !game.paused && game.opponent === '2p') tryChargeRelease(game.p2);
   game.keys[e.code] = false;
 });
 
@@ -3639,14 +3816,14 @@ function update(dt) {
   updateStamina(p1, !!game.keys['ShiftLeft'], dt);
 
   if (game.opponent === '2p') {
-    const p2Charging = settings.physics && !!game.keys['ShiftRight'] && p2.stamina > 5 && p2.chargeCooldown <= 0;
+    const p2Charging = settings.physics && !!game.keys[controls.p2Charge] && p2.stamina > 5 && p2.chargeCooldown <= 0;
     const p2spd = PADDLE_SPEED * (1 + getPlayerDraftStacks(p2,'quickfeet') * 0.18) * (p2.turboTimer > 0 ? 1.5 : 1) * (p2Charging ? 0.8 : 1);
     if (p2.frozenFor <= 0) {
-      if (game.keys['BracketLeft']) p2.dy = -p2spd;
-      else if (game.keys['Quote']) p2.dy = p2spd;
+      if (game.keys[controls.p2Up]) p2.dy = -p2spd;
+      else if (game.keys[controls.p2Down]) p2.dy = p2spd;
       else p2.dy = 0;
     } else { p2.dy = 0; }
-    updateStamina(p2, !!game.keys['ShiftRight'], dt);
+    updateStamina(p2, !!game.keys[controls.p2Charge], dt);
   }
 
   // Move paddles
@@ -4241,7 +4418,7 @@ function drawHUD(ts) {
   ctx.font = '9px monospace'; ctx.textAlign = 'center';
   ctx.fillStyle = '#ffffff20'; ctx.fillText(btxt, CX, H - 22);
   ctx.fillStyle = '#ffffff12';
-  ctx.fillText("P1: W/S  L-SHIFT=charge  E=supernova  D=turbo    P2: [ / '  R-SHIFT=charge  I=supernova  K=turbo    ESC=pause", CX, H - 10);
+  ctx.fillText(`P1: W/S  L-Shift=charge  E=nova  D=turbo    P2: ${keyLabel(controls.p2Up)}/${keyLabel(controls.p2Down)}  ${keyLabel(controls.p2Charge)}=charge  I=nova  K=turbo    ESC=pause`, CX, H - 10);
 
   // Goal text animation
   if (game.goalText && game.goalText.timer > 0) {
@@ -4282,8 +4459,21 @@ function gameLoop(ts) {
 function handleResize() {
   const wrap = document.getElementById('scale-wrapper');
   const vw = window.innerWidth;
-  if (vw < 920) { const sc = vw/920; wrap.style.transform = `scale(${sc})`; document.body.style.height = `${600*sc}px`; }
-  else { wrap.style.transform = 'scale(1)'; document.body.style.height = ''; }
+  const vh = window.innerHeight;
+  // Scale to fill viewport — fit by width or height, whichever is tighter
+  const scW = vw / 920;
+  const scH = vh / 600;
+  const sc = Math.min(scW, scH, 1); // never scale up beyond 1× on big screens
+  if (sc < 1) {
+    wrap.style.transform = `scale(${sc})`;
+    wrap.style.transformOrigin = 'top center';
+    document.body.style.height = `${600 * sc}px`;
+    document.body.style.alignItems = 'flex-start';
+  } else {
+    wrap.style.transform = '';
+    document.body.style.height = '';
+    document.body.style.alignItems = 'center';
+  }
 }
 window.addEventListener('resize', handleResize);
 handleResize();
@@ -4399,8 +4589,17 @@ function tutKeyUp(e)   { tutState.keys[e.code] = false; }
 function tutNext() {
   const step = TUT_STEPS[tutState.step];
   if (step.last) { tutEnd(true); return; }
+  // Block advance if step has a required action not yet done
+  if (step.action && !tutState.actionDone) {
+    const btn = document.getElementById('tut-next');
+    btn.style.animation = 'none'; btn.style.borderColor = '#ff4444';
+    setTimeout(() => { btn.style.borderColor = ''; }, 600);
+    document.getElementById('tut-hint').textContent = '⚠️ Complete the challenge first!';
+    return;
+  }
   tutState.step++;
   tutState.actionDone = false;
+  tutState._actionUnlocked = false;
   tutState.chargingTime = 0;
   tutShowStep();
 }
@@ -4413,7 +4612,15 @@ function tutShowStep() {
   document.getElementById('tut-desc').innerHTML = step.desc;
   document.getElementById('tut-hint').textContent = step.hint || '';
   const nextBtn = document.getElementById('tut-next');
-  nextBtn.textContent = step.last ? 'PLAY NOW →' : (step.action ? 'SKIP STEP →' : 'NEXT →');
+  if (step.action) {
+    nextBtn.textContent = 'COMPLETE CHALLENGE ✓';
+    nextBtn.style.opacity = '0.4';
+    nextBtn.style.cursor = 'not-allowed';
+  } else {
+    nextBtn.textContent = step.last ? 'PLAY NOW →' : 'NEXT →';
+    nextBtn.style.opacity = '';
+    nextBtn.style.cursor = '';
+  }
 
   const box = document.getElementById('tut-box');
   box.style.cssText = '';
@@ -4576,12 +4783,16 @@ function tutLoop(ts) {
   tc.fillStyle = bg; tc.fill();
   tc.shadowBlur = 0;
 
-  // Auto-advance if action completed
-  if (tutState.actionDone && step.action) {
-    tutState.actionDone = false;
-    document.getElementById('tut-hint').textContent = '✅ Nice! Click NEXT to continue.';
-    document.getElementById('tut-next').textContent = 'NEXT →';
-    document.getElementById('tut-next').style.background = '#00ffff33';
+  // Unlock NEXT button when action is completed (keep actionDone=true until they click next)
+  if (tutState.actionDone && step.action && !tutState._actionUnlocked) {
+    tutState._actionUnlocked = true;
+    document.getElementById('tut-hint').textContent = '✅ Done! Click NEXT to continue.';
+    const nb = document.getElementById('tut-next');
+    nb.textContent = 'NEXT →';
+    nb.style.opacity = '';
+    nb.style.cursor = '';
+    nb.style.background = '#00ffff33';
+    nb.style.borderColor = '#00ffff';
   }
 
   tutState.animId = requestAnimationFrame(tutLoop);
@@ -4595,9 +4806,100 @@ function checkAutoTutorial() {
 }
 
 /* ════════════════════════════════════════════════════════════
+   BOTS — named AI opponents with distinct personalities
+════════════════════════════════════════════════════════════ */
+const BOTS = [
+  {
+    id:'bob', name:'Bob', emoji:'🧢', diff:'easy',
+    desc:'A total beginner. Camps the middle, forgets where the ball is, and charges at the wrong time. Honestly, you got this.',
+    taunts:['Did I miss again?','Sorry, I zoned out.','My cat walks better than I play.'],
+    scores:['Nice one I guess…','Okay that was a fluke.'],
+    wins:['Wait, I actually won??','My mum will be so proud.'],
+  },
+  {
+    id:'greg', name:'Greg', emoji:'📊', diff:'medium',
+    desc:'Greg has read the rulebook twice and plays by it religiously. No surprises, no creativity. Consistent, but beatable.',
+    taunts:['Statistically, I should be winning.','I calculated a 73% chance of success.','Recalibrating…'],
+    scores:['Optimal trajectory confirmed.','Data supports that outcome.'],
+    wins:['As expected by my models.','The numbers never lie.'],
+  },
+  {
+    id:'zara', name:'Zara', emoji:'⚡', diff:'hard',
+    desc:'Aggressive, unpredictable, and loves to charge at every opportunity. If the ball is near, she\'s already swinging.',
+    taunts:['Come on, play faster!','You call that a shot?!','I\'m just getting warmed up.'],
+    scores:['BOOM! Did you see that?!','Yeah, that\'s what I do.'],
+    wins:['TOO EASY! Who\'s next?!','Lightning doesn\'t miss twice!'],
+  },
+  {
+    id:'void', name:'The Void', emoji:'🕳️', diff:'god',
+    desc:'It doesn\'t react. It predicts. It has never lost. Some say it doesn\'t actually exist — it simply is.',
+    taunts:['…','Your path was already chosen.','I saw this coming three bounces ago.'],
+    scores:['Inevitable.','As written.'],
+    wins:['There was never another outcome.','You tried. That\'s something.'],
+  },
+  {
+    id:'cleo', name:'Cleo', emoji:'👑', diff:'hard',
+    desc:'Sophisticated and clinical. Aims for the corners, plays the long game, and never lets you see her sweat.',
+    taunts:['Charming attempt.','You telegraph your moves, darling.','Shall we continue?'],
+    scores:['Precisely as planned.','Effortless.'],
+    wins:['Victory is becoming a habit.','Standards maintained.'],
+  },
+  {
+    id:'rex', name:'Rex', emoji:'🦖', diff:'medium',
+    desc:'Big, dumb, and enthusiastic. Swings hard at everything. Terrible at defense, terrifying on offense.',
+    taunts:['REX SMASH!','AGAIN AGAIN AGAIN!','Why is the ball so small?'],
+    scores:['YESSSSS!','REX SCORE! REX WIN!'],
+    wins:['RAAAWR! VICTORY! RAAWR!','Rex number one! Rex best!'],
+  },
+];
+
+let _selectedBot = BOTS[0];
+
+function renderBotRoster() {
+  const grid = document.getElementById('tmt-bot-grid');
+  if (!grid) return;
+  grid.innerHTML = BOTS.map(b => `
+    <div class="bot-card ${b.id === _selectedBot.id ? 'bot-selected' : ''}" onclick="selectBot('${b.id}')">
+      <div style="font-size:28px">${b.emoji}</div>
+      <div style="font-size:11px;font-weight:800;letter-spacing:2px;color:${b.id===_selectedBot.id?'#00ffff':'#aaa'};margin:4px 0">${b.name.toUpperCase()}</div>
+      <div style="font-size:9px;color:#555;letter-spacing:1px;text-transform:uppercase">${b.diff}</div>
+    </div>
+  `).join('');
+  const selBot = BOTS.find(b => b.id === _selectedBot.id);
+  document.getElementById('tmt-bot-desc').textContent = selBot ? selBot.desc : '';
+  document.getElementById('tmt-bot-name').textContent = selBot ? selBot.emoji + ' ' + selBot.name : '';
+}
+
+function selectBot(id) {
+  _selectedBot = BOTS.find(b => b.id === id) || BOTS[0];
+  renderBotRoster();
+}
+
+function getBotTaunt(bot, type) {
+  const pool = type === 'score' ? bot.scores : type === 'win' ? bot.wins : bot.taunts;
+  if (!pool || !pool.length) return null;
+  return pool[Math.floor(Math.random() * pool.length)];
+}
+
+function showBotSpeech(text) {
+  if (!text) return;
+  let el = document.getElementById('bot-speech-bubble');
+  if (!el) {
+    el = document.createElement('div');
+    el.id = 'bot-speech-bubble';
+    el.style.cssText = 'position:fixed;top:60px;right:20px;background:#1a1a2e;border:1.5px solid #00ffff44;border-radius:10px;padding:10px 16px;font-size:12px;color:#ccc;max-width:200px;z-index:1000;pointer-events:none;transition:opacity .3s;line-height:1.5;font-style:italic';
+    document.body.appendChild(el);
+  }
+  el.textContent = '"' + text + '"';
+  el.style.opacity = '1';
+  clearTimeout(el._timer);
+  el._timer = setTimeout(() => { el.style.opacity = '0'; }, 3000);
+}
+
+/* ════════════════════════════════════════════════════════════
    TOURNAMENT SYSTEM
 ════════════════════════════════════════════════════════════ */
-const tmt = { seriesLen: 3, opp: '2p', p1Wins: 0, p2Wins: 0, gamesPlayed: 0, active: false };
+const tmt = { seriesLen: 3, opp: '2p', p1Wins: 0, p2Wins: 0, gamesPlayed: 0, active: false, bot: null };
 
 function selectTmtLen(n) {
   tmt.seriesLen = n;
@@ -4606,16 +4908,35 @@ function selectTmtLen(n) {
 function selectTmtOpp(o) {
   tmt.opp = o;
   document.querySelectorAll('.tmt-opp-opt').forEach(el => el.classList.toggle('selected', el.dataset.opp === o));
+  const bs = document.getElementById('tmt-bot-section');
+  if (bs) bs.style.display = o === 'bot' ? '' : 'none';
 }
 
 function startTournament() {
   tmt.p1Wins = 0; tmt.p2Wins = 0; tmt.gamesPlayed = 0; tmt.active = true;
-  game.opponent = tmt.opp;
+  if (tmt.opp !== '2p') {
+    tmt.bot = _selectedBot;
+    game.opponent = tmt.bot.diff;
+  } else {
+    tmt.bot = null;
+    game.opponent = '2p';
+  }
   document.getElementById('tmt-setup').style.display = 'none';
   document.getElementById('tmt-scoreboard').style.display = 'flex';
   document.getElementById('tmt-winner-banner').style.display = 'none';
-  document.getElementById('tmt-p2-label').textContent = tmt.opp === '2p' ? 'PLAYER 2' : 'AI ' + tmt.opp.toUpperCase();
+  const lbl = tmt.bot ? (tmt.bot.emoji + ' ' + tmt.bot.name) : 'PLAYER 2';
+  document.getElementById('tmt-p2-label').textContent = lbl;
+  if (tmt.bot) {
+    setTimeout(() => showBotSpeech(getBotTaunt(tmt.bot, 'taunt')), 800);
+  }
   updateTmtDisplay();
+}
+
+function tmtRandomizeSettings() {
+  const modes = ['classic','survival','timeattack','laststand','multiball'];
+  const arenas = ['classic','bumpers','gauntlet'];
+  game.mode = modes[Math.floor(Math.random() * modes.length)];
+  settings.arena = arenas[Math.floor(Math.random() * arenas.length)];
 }
 
 function updateTmtDisplay() {
@@ -4635,9 +4956,8 @@ function updateTmtDisplay() {
 }
 
 function playTournamentGame() {
-  nav('game');
-  game.opponent = tmt.opp;
-  game.mode = game.mode || 'classic';
+  tmtRandomizeSettings();
+  if (tmt.bot) game.opponent = tmt.bot.diff;
   game._tmtGame = true;
   startGame();
 }
@@ -4649,7 +4969,6 @@ function tmtRecordResult(winner) {
   tmt.gamesPlayed++;
   const need = Math.ceil(tmt.seriesLen / 2);
   if (tmt.p1Wins >= need || tmt.p2Wins >= need) {
-    // Series over
     tmt.active = false;
     game._tmtGame = false;
     setTimeout(() => {
@@ -4664,12 +4983,18 @@ function tmtRecordResult(winner) {
       if (tmt.p1Wins >= need) {
         wtxt.textContent = '🏆 PLAYER 1 WINS THE SERIES!';
         wtxt.style.color = '#00ffff';
+        if (tmt.bot) setTimeout(() => showBotSpeech(getBotTaunt(tmt.bot, 'taunt')), 800);
       } else {
-        wtxt.textContent = `🏆 ${tmt.opp === '2p' ? 'PLAYER 2' : 'AI ' + tmt.opp.toUpperCase()} WINS!`;
+        const botLabel = tmt.bot ? (tmt.bot.emoji + ' ' + tmt.bot.name) : 'PLAYER 2';
+        wtxt.textContent = `🏆 ${botLabel} WINS!`;
         wtxt.style.color = '#ff9600';
+        if (tmt.bot) setTimeout(() => showBotSpeech(getBotTaunt(tmt.bot, 'win')), 600);
       }
     }, 300);
     return true;
+  }
+  if (tmt.bot) {
+    setTimeout(() => showBotSpeech(winner !== 'p1' ? getBotTaunt(tmt.bot, 'score') : getBotTaunt(tmt.bot, 'taunt')), 500);
   }
   setTimeout(() => {
     nav('tournament');
@@ -4720,6 +5045,8 @@ function navExtensions(screenId) {
       document.getElementById('tmt-scoreboard').style.display = 'none';
       const pb = document.getElementById('tmt-play-btn');
       if (pb) pb.style.display = '';
+      renderBotRoster();
+      selectTmtOpp(tmt.opp || 'bot');
     }
   }
   if (screenId === 'menu') {
