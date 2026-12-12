@@ -290,6 +290,17 @@ body.stats-active{align-items:flex-start}
 .go-btn{padding:12px 26px;border-radius:3px;font-size:11px;font-weight:700;letter-spacing:2px;text-transform:uppercase;cursor:pointer;transition:all .15s}
 .gop{background:#00ffff1a;border:1.5px solid #00ffff88;color:#00ffff}.gop:hover{background:#00ffff33}
 .gos{background:transparent;border:1.5px solid #ffffff20;color:#aaa}.gos:hover{background:#ffffff08;border-color:#ffffff40;color:#ccc}
+/* Mobile landscape touch controls */
+#mobile-controls{position:fixed;top:0;left:0;width:100vw;height:100vh;pointer-events:none;z-index:900;display:none}
+#mc-left,#mc-right{position:absolute;top:0;height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;pointer-events:auto;padding:8px}
+#mc-left{left:0}
+#mc-right{right:0}
+.mc-btn{width:62px;height:62px;border-radius:50%;border:2px solid #00ffff66;background:#00ffff12;color:#00ffff;font-size:22px;cursor:pointer;display:flex;align-items:center;justify-content:center;-webkit-tap-highlight-color:transparent;touch-action:none;transition:background .1s}
+.mc-btn:active,.mc-btn.pressed{background:#00ffff33;border-color:#00ffff}
+.mc-charge{border-color:#ff990066;background:#ff990012;color:#ff9900}
+.mc-charge:active,.mc-charge.pressed{background:#ff990033;border-color:#ff9900}
+.mc-label{font-size:10px;letter-spacing:2px;color:#ffffff44;font-weight:700}
+#mc-right.p2-hidden{opacity:.25;pointer-events:none}
 </style>
 </head>
 <body>
@@ -424,12 +435,9 @@ body.stats-active{align-items:flex-start}
   </div>
   <div class="screen-title" style="font-size:13px;margin-top:2px">OPPONENT</div>
   <div class="opponent-row">
-    <button class="opp-btn selected" data-opp="2p" onclick="selectOpp('2p')">LOCAL 2P</button>
-    <button class="opp-btn" data-opp="easy" onclick="selectOpp('easy')">AI EASY</button>
-    <button class="opp-btn" data-opp="medium" onclick="selectOpp('medium')">AI MEDIUM</button>
-    <button class="opp-btn" data-opp="hard" onclick="selectOpp('hard')">AI HARD</button>
-    <button class="opp-btn" data-opp="god" onclick="selectOpp('god')">AI GOD</button>
+    <button class="opp-btn" data-opp="2p" onclick="selectOpp('2p')">LOCAL 2P</button>
   </div>
+  <div id="mode-bot-grid" style="display:grid;grid-template-columns:repeat(6,1fr);gap:8px;width:100%;margin-top:4px"></div>
   <button class="start-btn" onclick="startGame()">START GAME</button>
   <button class="start-btn" id="daily-challenge-btn" onclick="startDailyChallenge()" style="margin-top:6px;background:linear-gradient(135deg,#ff960015,#ff960030);border:1.5px solid #ff960066;color:#ff9600;font-size:11px;letter-spacing:2px">📅 DAILY CHALLENGE</button>
 </div>
@@ -856,6 +864,22 @@ body.stats-active{align-items:flex-start}
 
 </div><!-- #app -->
 </div><!-- #scale-wrapper -->
+
+<!-- Mobile touch controls — shown only during gameplay on touch+landscape -->
+<div id="mobile-controls">
+  <div id="mc-left">
+    <button class="mc-btn" id="mc-p1-up">▲</button>
+    <div class="mc-label">P1</div>
+    <button class="mc-btn mc-charge" id="mc-p1-charge">⚡</button>
+    <button class="mc-btn" id="mc-p1-down">▼</button>
+  </div>
+  <div id="mc-right">
+    <button class="mc-btn" id="mc-p2-up">▲</button>
+    <div class="mc-label">P2</div>
+    <button class="mc-btn mc-charge" id="mc-p2-charge">⚡</button>
+    <button class="mc-btn" id="mc-p2-down">▼</button>
+  </div>
+</div>
 
 <script>
 'use strict';
@@ -1920,6 +1944,7 @@ function nav(screenId) {
 
   if (screenId === 'menu')     { stopGame(); startMenuAnimation(); updateMenuAccountIndicator(); music.startMenu(); }
   if (screenId === 'login')    { music.startMenu(); }
+  if (screenId === 'mode')     { if (!_selectedBot) { _selectedBot = BOTS[0]; game.opponent = BOTS[0].id; } renderModeBotGrid(); }
   if (screenId === 'game')     { music.startGame(); }
   if (screenId === 'gameover') { music.startMenu(); }
   if (screenId === 'stats')    { syncActiveSkin(); renderStatsScreen(); window.scrollTo(0,0); document.body.classList.add('stats-active'); }
@@ -1938,6 +1963,31 @@ function selectMode(mode) {
 function selectOpp(opp) {
   game.opponent = opp;
   document.querySelectorAll('.opp-btn').forEach(el => el.classList.toggle('selected', el.dataset.opp === opp));
+  if (opp === '2p') {
+    // Deselect any bot
+    _selectedBot = null;
+    renderModeBotGrid();
+  }
+}
+
+function renderModeBotGrid() {
+  const grid = document.getElementById('mode-bot-grid');
+  if (!grid) return;
+  grid.innerHTML = BOTS.map(b => `
+    <div class="bot-card ${_selectedBot && b.id === _selectedBot.id ? 'bot-selected' : ''}" onclick="selectModeBot('${b.id}')">
+      <div style="font-size:24px">${b.emoji}</div>
+      <div style="font-size:10px;font-weight:800;letter-spacing:1px;color:${_selectedBot && b.id===_selectedBot.id?'#00ffff':'#aaa'};margin:3px 0">${b.name.toUpperCase()}</div>
+      <div style="font-size:8px;color:#555;letter-spacing:1px;text-transform:uppercase">${b.diff}</div>
+    </div>
+  `).join('');
+}
+
+function selectModeBot(id) {
+  _selectedBot = BOTS.find(b => b.id === id) || BOTS[0];
+  game.opponent = _selectedBot.id;
+  document.querySelectorAll('.opp-btn').forEach(el => el.classList.remove('selected'));
+  renderModeBotGrid();
+  renderBotRoster(); // keep tournament grid in sync
 }
 
 function selectPUVariant(v) {
@@ -4031,10 +4081,9 @@ function startGame() {
   document.getElementById('draft-timer-bar-wrap').style.display = 'none';
 
   // Reset players (keep mode/opponent)
-  // If VS BOT (not tournament, not 2p), use the selected bot's id for the AI profile
-  if (game.opponent !== '2p' && !game._tmtGame && _selectedBot) {
-    game.opponent = _selectedBot.id;
-    tmt.bot = null; // not a tournament game, but wire bot for speech
+  // If a named bot was selected on the mode screen, wire up their profile and speech
+  if (!game._tmtGame && _selectedBot && game.opponent === _selectedBot.id) {
+    tmt.bot = null;
     game._activeBot = _selectedBot;
   } else if (game._tmtGame) {
     game._activeBot = tmt.bot;
@@ -5020,6 +5069,56 @@ document.addEventListener('keydown',    _unlockAudio, { once: true });
 document.addEventListener('touchstart', _unlockAudio, { once: true });
 
 /* ════════════════════════════════════════════════════════════
+   MOBILE TOUCH CONTROLS
+════════════════════════════════════════════════════════════ */
+(function setupMobileControls() {
+  if (!('ontouchstart' in window)) return; // desktop — skip
+
+  const mc = document.getElementById('mobile-controls');
+  const mcRight = document.getElementById('mc-right');
+
+  function bindBtn(id, getCode) {
+    const el = document.getElementById(id);
+    function down(e) { e.preventDefault(); game.keys[getCode()] = true; el.classList.add('pressed'); }
+    function up(e)   { e.preventDefault(); game.keys[getCode()] = false; el.classList.remove('pressed'); }
+    el.addEventListener('touchstart', down, { passive: false });
+    el.addEventListener('touchend',   up,   { passive: false });
+    el.addEventListener('touchcancel',up,   { passive: false });
+  }
+
+  bindBtn('mc-p1-up',     () => controls.p1Up);
+  bindBtn('mc-p1-down',   () => controls.p1Down);
+  bindBtn('mc-p1-charge', () => controls.p1Charge);
+  bindBtn('mc-p2-up',     () => controls.p2Up);
+  bindBtn('mc-p2-down',   () => controls.p2Down);
+  bindBtn('mc-p2-charge', () => controls.p2Charge);
+
+  function updateMobileControls() {
+    const landscape = window.innerWidth > window.innerHeight;
+    const onGame = document.getElementById('screen-game')?.style.display !== 'none';
+    mc.style.display = (landscape && onGame) ? 'block' : 'none';
+    if (mc.style.display === 'block') {
+      // Show P2 panel only in 2P mode
+      const is2p = game.opponent === '2p';
+      mcRight.classList.toggle('p2-hidden', !is2p);
+      // Size panels to fit the strips beside the scaled game
+      const sc = Math.min(window.innerWidth / 920, window.innerHeight / 600);
+      const stripW = Math.max(40, (window.innerWidth - 920 * sc) / 2);
+      document.getElementById('mc-left').style.width  = stripW + 'px';
+      document.getElementById('mc-right').style.width = stripW + 'px';
+    }
+  }
+
+  window.addEventListener('resize',         updateMobileControls);
+  window.addEventListener('orientationchange', updateMobileControls);
+  // Hook into nav so controls show/hide with the game screen
+  const _origNav = window.nav || (typeof nav === 'function' ? nav : null);
+  document.addEventListener('screenchange', updateMobileControls);
+  // Poll lightly — nav doesn't fire a DOM event we can easily intercept
+  setInterval(updateMobileControls, 400);
+})();
+
+/* ════════════════════════════════════════════════════════════
    INIT
 ════════════════════════════════════════════════════════════ */
 ['physics','shake','trail','sound','particles'].forEach(k => {
@@ -5459,7 +5558,7 @@ const BOTS = [
   },
 ];
 
-let _selectedBot = BOTS[0];
+let _selectedBot = null; // set when user opens mode screen or picks a bot
 
 function renderBotRoster() {
   const grid = document.getElementById('tmt-bot-grid');
