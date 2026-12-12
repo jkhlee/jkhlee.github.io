@@ -261,6 +261,7 @@ body.stats-active{align-items:flex-start}
 .ctrl-remap-btn.listening{border-color:#ff9600;color:#ff9600;animation:pulse .6s infinite alternate}
 @keyframes pulse{from{opacity:1}to{opacity:.4}}
 @keyframes winPop{0%{transform:scale(0.5);opacity:0}60%{transform:scale(1.15)}100%{transform:scale(1);opacity:1}}
+@keyframes questPop{0%{transform:translateX(-50%) translateY(20px);opacity:0}100%{transform:translateX(-50%) translateY(0);opacity:1}}
 /* ── BOT CARDS ── */
 .bot-card{background:#ffffff07;border:1.5px solid #ffffff12;border-radius:8px;padding:10px 6px;text-align:center;cursor:pointer;transition:all .15s}
 .bot-card:hover{background:#ffffff12;border-color:#ffffff28;transform:translateY(-2px)}
@@ -492,6 +493,39 @@ body.stats-active{align-items:flex-start}
       <div class="theme-selector" id="p2-skin-selector" style="flex-wrap:wrap;gap:4px"></div>
     </div>
 
+    <div class="settings-section">🔊 AUDIO</div>
+    <div class="setting-row">
+      <div><div class="setting-label">Music Volume</div><div class="setting-desc">Background music level</div></div>
+      <div style="display:flex;align-items:center;gap:10px">
+        <input type="range" id="music-vol-slider" min="0" max="100" value="50" oninput="setMusicVolume(this.value)"
+          style="width:120px;accent-color:#ffe066;cursor:pointer">
+        <span id="music-vol-label" style="font-size:11px;color:#ffe066;min-width:28px;text-align:right">50%</span>
+      </div>
+    </div>
+    <div class="setting-row">
+      <div><div class="setting-label">SFX Volume</div><div class="setting-desc">Hit sounds and effects</div></div>
+      <div style="display:flex;align-items:center;gap:10px">
+        <input type="range" id="sfx-vol-slider" min="0" max="100" value="80" oninput="setSfxVolume(this.value)"
+          style="width:120px;accent-color:#44aaff;cursor:pointer">
+        <span id="sfx-vol-label" style="font-size:11px;color:#44aaff;min-width:28px;text-align:right">80%</span>
+      </div>
+    </div>
+
+    <div class="settings-section">🎮 PLAYER 1 CONTROLS</div>
+    <div style="font-size:10px;color:#555;margin-bottom:8px">Click a binding then press any key to remap</div>
+    <div class="setting-row">
+      <div><div class="setting-label">P1 Up</div><div class="setting-desc">Move paddle up</div></div>
+      <button class="ctrl-remap-btn" id="ctrl-p1Up" onclick="startRemap('p1Up')"></button>
+    </div>
+    <div class="setting-row">
+      <div><div class="setting-label">P1 Down</div><div class="setting-desc">Move paddle down</div></div>
+      <button class="ctrl-remap-btn" id="ctrl-p1Down" onclick="startRemap('p1Down')"></button>
+    </div>
+    <div class="setting-row">
+      <div><div class="setting-label">P1 Charge</div><div class="setting-desc">Hold to charge shot</div></div>
+      <button class="ctrl-remap-btn" id="ctrl-p1Charge" onclick="startRemap('p1Charge')"></button>
+    </div>
+
     <div class="settings-section">🎮 PLAYER 2 CONTROLS</div>
     <div style="font-size:10px;color:#555;margin-bottom:8px">Click a binding then press any key to remap</div>
     <div class="setting-row">
@@ -660,6 +694,10 @@ body.stats-active{align-items:flex-start}
     </div>
   </div>
   <div class="ach-grid" id="ach-grid"></div>
+
+  <!-- Daily Quests -->
+  <div class="section-label">📅 DAILY QUESTS  ·  <span id="quest-reward-total" style="color:#ffe066">resets at midnight</span></div>
+  <div id="quest-grid" style="display:flex;flex-direction:column;gap:8px;margin-bottom:20px"></div>
 
   <!-- Titles section -->
   <div class="section-label">TITLES  ·  <span id="titles-count" style="color:#aaa">0/21 unlocked</span></div>
@@ -872,7 +910,7 @@ async function loadUserCache(uid) {
   try {
     const snap = await db.doc(`users/${uid}`).get();
     _fbCache = snap.exists ? snap.data()
-             : { username: _fbUser?.displayName, stats: {}, achievements: [] };
+             : { username: _fbUser?.displayName, stats: {}, achievements: [], volumes: {} };
   } catch(e) {
     _fbCache = { username: _fbUser?.displayName, stats: {}, achievements: [] };
   }
@@ -1188,11 +1226,17 @@ const PADDLE_SPEED = 7;
 ════════════════════════════════════════════════════════════ */
 // Player 2 controls — fully remappable
 const controls = {
+  p1Up:     'KeyW',
+  p1Down:   'KeyS',
+  p1Charge: 'Space',
   p2Up:     'ArrowUp',
   p2Down:   'ArrowDown',
   p2Charge: 'ArrowLeft',
 };
-const CONTROL_DEFAULTS = { p2Up:'ArrowUp', p2Down:'ArrowDown', p2Charge:'ArrowLeft' };
+const CONTROL_DEFAULTS = {
+  p1Up:'KeyW', p1Down:'KeyS', p1Charge:'Space',
+  p2Up:'ArrowUp', p2Down:'ArrowDown', p2Charge:'ArrowLeft',
+};
 
 const settings = {
   physics: true,
@@ -1477,7 +1521,142 @@ const ACHIEVEMENTS = [
   /* ── AI KILLS ── */
   { id:'beat_god',       icon:'🏆', name:'Untouchable',       desc:'Beat the God AI'                         },
   { id:'beat_god_3',     icon:'👹', name:'God Slayer',         desc:'Beat the God AI 3 times'                 },
+
+  /* ── BOT HUNTERS ── */
+  { id:'beat_bob',       icon:'🧢', name:'Better Than Bob',   desc:'Beat Bob in a game'                      },
+  { id:'beat_greg',      icon:'📊', name:'Off The Charts',    desc:'Beat Greg'                               },
+  { id:'beat_zara',      icon:'⚡', name:'Lightning Rod',     desc:'Beat Zara'                               },
+  { id:'beat_void',      icon:'🕳️', name:'Void Breaker',      desc:'Beat The Void'                           },
+  { id:'beat_cleo',      icon:'👑', name:'Dethroned',         desc:'Beat Cleo'                               },
+  { id:'beat_rex',       icon:'🦖', name:'Dino Slayer',       desc:'Beat Rex'                                },
+  { id:'all_bots',       icon:'🤖', name:'Bot Exterminator',  desc:'Beat every named bot at least once'      },
+
+  /* ── PRECISION ── */
+  { id:'charge_3',       icon:'💥', name:'Triple Blast',      desc:'Land 3 charged shots in one game'        },
+  { id:'charge_10',      icon:'💣', name:'Gunner',            desc:'Land 10 charged shots total'             },
+  { id:'edge_hit',       icon:'🎯', name:'Paddle Edge',       desc:'Hit the ball with the very edge of your paddle' },
+  { id:'no_charge_win',  icon:'🧊', name:'Pure Game',         desc:'Win a game without ever charging'       },
+
+  /* ── MATCH TYPES ── */
+  { id:'tmt_win',        icon:'🏆', name:'Champion',          desc:'Win a Tournament'                        },
+  { id:'tmt_perfect',    icon:'🌟', name:'Grand Slam',        desc:'Win a Tournament without losing a game'  },
+  { id:'mode_draft',     icon:'🃏', name:'Card Shark',        desc:'Win a Draft mode game'                   },
+  { id:'mode_all',       icon:'🌈', name:'All-Rounder',       desc:'Win once in every game mode'             },
+
+  /* ── POINTS & SCORES ── */
+  { id:'pts_5000',       icon:'💎', name:'Points Machine',    desc:'Score 5000 total points across all games'},
+  { id:'pts_10000',      icon:'🌌', name:'Infinite Scorer',   desc:'Score 10,000 total points'               },
+  { id:'big_win',        icon:'💪', name:'Dominant',          desc:'Win a game with the max score (11+) gap of 7+' },
+
+  /* ── SECRET ── */
+  { id:'void_revenge',   icon:'🌀', name:'Dark Victory',      desc:'???'                                     },
+  { id:'no_wall',        icon:'🫥', name:'Ghost Shot',        desc:'???'                                     },
+  { id:'max_rally_win',  icon:'🔥', name:'Rally King',        desc:'???'                                     },
+
+  /* ── META ── */
+  { id:'theachiever',    icon:'🌟', name:'The Achiever',      desc:'Unlock 15 achievements'                  },
+  { id:'legend',         icon:'👑', name:'Legend',            desc:'Unlock 25 achievements'                  },
+  { id:'ponggod',        icon:'🌌', name:'PONG GOD',          desc:'Unlock every achievement'                },
 ];
+
+/* ════════════════════════════════════════════════════════════
+   DAILY QUESTS
+════════════════════════════════════════════════════════════ */
+const QUEST_TEMPLATES = [
+  { id:'q_win1',      text:'Win 1 game',          reward:60,  check:(s,r)=> r.wins >= 1 },
+  { id:'q_win3',      text:'Win 3 games',          reward:120, check:(s,r)=> r.wins >= 3 },
+  { id:'q_rally15',   text:'Get a 15+ hit rally',  reward:80,  check:(s,r)=> r.maxRally >= 15 },
+  { id:'q_rally30',   text:'Get a 30+ hit rally',  reward:150, check:(s,r)=> r.maxRally >= 30 },
+  { id:'q_charge5',   text:'Land 5 charged shots', reward:90,  check:(s,r)=> r.charges >= 5 },
+  { id:'q_perfect',   text:'Win without conceding',reward:200, check:(s,r)=> r.perfectWin },
+  { id:'q_3games',    text:'Play 3 games',          reward:50,  check:(s,r)=> r.gamesPlayed >= 3 },
+  { id:'q_comeback',  text:'Win a comeback game',   reward:120, check:(s,r)=> r.comeback },
+  { id:'q_beathard',  text:'Beat Zara or Cleo',     reward:150, check:(s,r)=> r.beatHard },
+  { id:'q_beatvoid',  text:'Beat The Void',         reward:300, check:(s,r)=> r.beatVoid },
+  { id:'q_speedfreak',text:'Hit max ball speed',    reward:70,  check:(s,r)=> r.maxSpeed },
+  { id:'q_draftwins', text:'Win a Draft game',      reward:100, check:(s,r)=> r.draftWin },
+  { id:'q_chargewin', text:'Win with 3+ charged shots', reward:130, check:(s,r)=> r.charges >= 3 && r.wins >= 1 },
+  { id:'q_nocharge',  text:'Win without charging',  reward:110, check:(s,r)=> r.noChargeWin },
+];
+
+const QUESTS_KEY = 'pongplus_quests_v1';
+
+function getTodayKey() {
+  const d = new Date();
+  return `${d.getFullYear()}-${d.getMonth()}-${d.getDate()}`;
+}
+
+function loadQuests() {
+  try {
+    const raw = localStorage.getItem(QUESTS_KEY);
+    const q = raw ? JSON.parse(raw) : null;
+    if (!q || q.day !== getTodayKey()) return generateDailyQuests();
+    return q;
+  } catch(e) { return generateDailyQuests(); }
+}
+
+function generateDailyQuests() {
+  // Pick 3 quests seeded by today's date
+  const seed = getTodayKey().split('-').reduce((a,b) => a * 31 + parseInt(b), 0);
+  const pool = [...QUEST_TEMPLATES];
+  const picked = [];
+  let s = seed;
+  while (picked.length < 3 && pool.length > 0) {
+    s = (s * 1664525 + 1013904223) & 0x7fffffff;
+    const idx = s % pool.length;
+    picked.push(pool.splice(idx, 1)[0]);
+  }
+  const q = {
+    day: getTodayKey(),
+    quests: picked.map(t => ({ id: t.id, text: t.text, reward: t.reward, done: false })),
+    progress: { wins:0, maxRally:0, charges:0, gamesPlayed:0, perfectWin:false,
+                comeback:false, beatHard:false, beatVoid:false, maxSpeed:false,
+                draftWin:false, noChargeWin:false }
+  };
+  try { localStorage.setItem(QUESTS_KEY, JSON.stringify(q)); } catch(e) {}
+  return q;
+}
+
+function updateDailyQuests(p1Won, stats) {
+  const q = loadQuests();
+  const r = q.progress;
+  r.gamesPlayed++;
+  if (p1Won) {
+    r.wins++;
+    if (game.p2.score === 0) r.perfectWin = true;
+    if (game._maxDeficit_p1 >= 3) r.comeback = true;
+    if (game.mode === 'draft') r.draftWin = true;
+    if (!game._usedCharge) r.noChargeWin = true;
+    if (game._activeBot && (game._activeBot.id === 'zara' || game._activeBot.id === 'cleo')) r.beatHard = true;
+    if (game._activeBot && game._activeBot.id === 'void') r.beatVoid = true;
+  }
+  r.maxRally = Math.max(r.maxRally, game.maxRallyThisGame || 0);
+  r.charges += (game._chargeHits || 0);
+  if (game._hitMaxSpeed) r.maxSpeed = true;
+
+  // Check which quests are now done
+  QUEST_TEMPLATES.forEach(t => {
+    const qs = q.quests.find(x => x.id === t.id);
+    if (qs && !qs.done && t.check(stats, r)) {
+      qs.done = true;
+      awardCoins(qs.reward);
+      showQuestComplete(qs);
+    }
+  });
+
+  try { localStorage.setItem(QUESTS_KEY, JSON.stringify(q)); } catch(e) {}
+}
+
+function showQuestComplete(quest) {
+  const el = document.createElement('div');
+  el.style.cssText = `position:fixed;bottom:80px;left:50%;transform:translateX(-50%);
+    background:#ffe06622;border:1px solid #ffe06688;border-radius:8px;
+    padding:10px 20px;font-size:12px;letter-spacing:2px;color:#ffe066;
+    z-index:9999;animation:questPop .4s ease-out;text-align:center;pointer-events:none`;
+  el.innerHTML = `✅ QUEST COMPLETE<br><span style="font-size:10px;color:#aaa">${quest.text}</span><br><span style="color:#ffe066">+${quest.reward} 🪙</span>`;
+  document.body.appendChild(el);
+  setTimeout(() => el.remove(), 3500);
+}
 
 function loadStats() {
   if (_fbCache?.stats) return { ...DEFAULT_STATS, ..._fbCache.stats };
@@ -1585,6 +1764,26 @@ function renderStatsScreen() {
       ${equipped ? '<div class="skin-equipped-badge">EQUIPPED</div>' : ''}
     </div>`;
   }).join('');
+
+  // ── Daily Quests ────────────────────────────────
+  const questData = loadQuests();
+  const questGrid = document.getElementById('quest-grid');
+  if (questGrid) {
+    const totalReward = questData.quests.reduce((s,q) => s + q.reward, 0);
+    const done = questData.quests.filter(q => q.done).length;
+    document.getElementById('quest-reward-total').textContent = `${done}/${questData.quests.length} complete · up to ${totalReward} 🪙`;
+    questGrid.innerHTML = questData.quests.map(q => `
+      <div style="display:flex;align-items:center;gap:14px;padding:10px 16px;
+           background:${q.done ? '#ffe06618' : '#ffffff08'};border-radius:8px;
+           border:1px solid ${q.done ? '#ffe06644' : '#ffffff11'}">
+        <div style="font-size:18px">${q.done ? '✅' : '⬜'}</div>
+        <div style="flex:1">
+          <div style="font-size:11px;letter-spacing:1px;color:${q.done ? '#ffe066' : '#ccc'}">${q.text}</div>
+          <div style="font-size:9px;color:#666;margin-top:2px">Reward: ${q.reward} 🪙</div>
+        </div>
+        ${q.done ? '<div style="font-size:9px;color:#ffe066;letter-spacing:1px">CLAIMED</div>' : ''}
+      </div>`).join('');
+  }
 
   // ── Titles grid ────────────────────────────────
   const unlockedIds = getUnlockedTitles(s, a);
@@ -1851,10 +2050,25 @@ function stopRemap() {
   }
 }
 function updateControlDisplay() {
-  ['p2Up','p2Down','p2Charge'].forEach(k => {
+  ['p1Up','p1Down','p1Charge','p2Up','p2Down','p2Charge'].forEach(k => {
     const btn = document.getElementById('ctrl-' + k);
     if (btn) btn.textContent = keyLabel(controls[k]);
   });
+}
+
+function setMusicVolume(val) {
+  const v = val / 100;
+  safeLocalSet('pongplus_music_vol', val);
+  if (music._audio) music._audio.volume = v * 0.22; // scale to max 0.22
+  document.getElementById('music-vol-label').textContent = val + '%';
+}
+function setSfxVolume(val) {
+  safeLocalSet('pongplus_sfx_vol', val);
+  document.getElementById('sfx-vol-label').textContent = val + '%';
+}
+function getSfxVol() {
+  const v = safeLocalGet('pongplus_sfx_vol');
+  return v !== null ? parseInt(v) / 100 : 0.8;
 }
 
 function selectP2Skin(id) {
@@ -1888,6 +2102,13 @@ function renderSettingsScreen() {
     ).join('');
   }
   if (typeof updateControlDisplay === 'function') updateControlDisplay();
+  // Restore volume sliders
+  const mv = safeLocalGet('pongplus_music_vol') || 50;
+  const sv = safeLocalGet('pongplus_sfx_vol') || 80;
+  const mvEl = document.getElementById('music-vol-slider');
+  const svEl = document.getElementById('sfx-vol-slider');
+  if (mvEl) { mvEl.value = mv; document.getElementById('music-vol-label').textContent = mv + '%'; }
+  if (svEl) { svEl.value = sv; document.getElementById('sfx-vol-label').textContent = sv + '%'; }
   updateExtraOptionsWarning();
 }
 
@@ -3129,6 +3350,10 @@ function tryChargeRelease(player) {
                    isSupernova ? 80 : 30, true);
     triggerShake(isSupernova ? 20 : 5 + player.chargeLevel * 5);
     if (player.chargeLevel > 0.9) checkAch('full_charge');
+    if (player === game.p1) {
+      game._usedCharge = true;
+      game._chargeHits = (game._chargeHits || 0) + 1;
+    }
   }
   const overStacks2 = getPlayerDraftStacks(player, 'overcharge');
   player.chargeCooldown = CHARGE_COOLDOWN * (1 - overStacks2 * 0.25);
@@ -3414,8 +3639,8 @@ function collideBallPaddle(ball, player, pX, isLeft) {
 
   audio.hit(ball.speed);
   // Bot rally commentary at 10, 18 hits
-  if (tmt.bot && tmt.active && tmt.bot.rally && (game.rallyCount === 10 || game.rallyCount === 18)) {
-    if (Math.random() < 0.5) showBotSpeech(tmt.bot.rally[Math.floor(Math.random()*tmt.bot.rally.length)]);
+  if (game._activeBot && game._activeBot.rally && (game.rallyCount === 10 || game.rallyCount === 18)) {
+    if (Math.random() < 0.5) showBotSpeech(game._activeBot.rally[Math.floor(Math.random()*game._activeBot.rally.length)]);
   }
   // Directional burst — particles fan out in ball travel direction
   const hitDir = isLeft ? 1 : -1;
@@ -3432,7 +3657,7 @@ function collideBallPaddle(ball, player, pX, isLeft) {
   if (game.rallyCount >= 10) checkAch('rally_10');
   if (game.rallyCount >= 20) checkAch('rally_20');
   // Speed achievement
-  if (ball.speed >= MAX_SPEED - 0.5) checkAch('speed_freak');
+  if (ball.speed >= MAX_SPEED - 0.5) { checkAch('speed_freak'); game._hitMaxSpeed = true; }
 }
 
 /* ════════════════════════════════════════════════════════════
@@ -3511,7 +3736,7 @@ function handleScore(side) {
       game.streakP2++; game.streakP1 = 0;
       if (game.streakP2 >= 2) announceStreak(game.streakP2, game.p2.color, game.opponent === '2p' ? 'P2' : 'AI');
       // Bot trash talk on score
-      if (tmt.bot && tmt.active && Math.random() < 0.5) showBotSpeech(tmt.bot.scores[Math.floor(Math.random()*tmt.bot.scores.length)]);
+      if (game._activeBot && Math.random() < 0.5) showBotSpeech(game._activeBot.scores[Math.floor(Math.random()*game._activeBot.scores.length)]);
     } else {
       game.p1.score++;
       game.scoreFlash.p1 = 1;
@@ -3528,12 +3753,11 @@ function handleScore(side) {
       game.streakP1++; game.streakP2 = 0;
       if (game.streakP1 >= 2) announceStreak(game.streakP1, game.p1.color, 'P1');
       // Bot reacts to conceding (player scores)
-      if (tmt.bot && tmt.active && tmt.bot.misses && Math.random() < 0.6) {
-        showBotSpeech(tmt.bot.misses[Math.floor(Math.random()*tmt.bot.misses.length)]);
+      if (game._activeBot?.misses && Math.random() < 0.6) {
+        showBotSpeech(game._activeBot.misses[Math.floor(Math.random()*game._activeBot.misses.length)]);
       }
-      // Comeback line when bot was winning and player equalises
-      if (tmt.bot && tmt.active && game.p2.score > game.p1.score && tmt.bot.comeback && Math.random() < 0.4) {
-        showBotSpeech(tmt.bot.comeback[Math.floor(Math.random()*tmt.bot.comeback.length)]);
+      if (game._activeBot?.comeback && game.p2.score > game.p1.score && Math.random() < 0.4) {
+        showBotSpeech(game._activeBot.comeback[Math.floor(Math.random()*game._activeBot.comeback.length)]);
       }
     }
   }
@@ -3643,10 +3867,10 @@ function endGame(winner) {
 
   // Track lifetime stats for achievement checks
   st.totalPowerups = (st.totalPowerups || 0) + game.p1.powerupCount + game.p2.powerupCount;
-  if (p1Won && game.opponent === 'god') st.godWins = (st.godWins || 0) + 1;
+  if (p1Won && (game.opponent === 'god' || game.opponent === 'void')) st.godWins = (st.godWins || 0) + 1;
 
   // ── Achievements ──────────────────────────────────────
-  if (p1Won && game.opponent === 'god') { checkAch('beat_god'); if (st.godWins >= 3) checkAch('beat_god_3'); }
+  if (p1Won && (game.opponent === 'god' || game.opponent === 'void')) { checkAch('beat_god'); if (st.godWins >= 3) checkAch('beat_god_3'); }
 
   // Perfect game (either player wins without conceding)
   if (p1Won && game.p2.score === 0) checkAch('perfect');
@@ -3689,6 +3913,48 @@ function endGame(winner) {
   if (p1Won && game.mode === 'survival')  checkAch('mode_survival');
   if (p1Won && game.mode === 'laststand') checkAch('mode_laststand');
   if (p1Won && game.mode === 'multiball') checkAch('mode_multiball');
+  if (p1Won && game.mode === 'draft')     checkAch('mode_draft');
+
+  // Bot hunter achievements
+  if (p1Won && game._activeBot) {
+    const bid = game._activeBot.id;
+    checkAch('beat_' + bid);  // beat_bob, beat_greg, etc.
+    if (bid === 'void') checkAch('void_revenge');
+    // Check all bots beaten
+    const ach = loadAch();
+    const allBeaten = ['bob','greg','zara','void','cleo','rex'].every(id => ach.includes('beat_' + id) || (p1Won && game._activeBot.id === id));
+    if (allBeaten) checkAch('all_bots');
+  }
+
+  // Precision achievements
+  if (p1Won && !game._usedCharge) checkAch('no_charge_win');
+  if ((game._chargeHits || 0) >= 3)  checkAch('charge_3');
+  st.totalChargeHits = (st.totalChargeHits || 0) + (game._chargeHits || 0);
+  if (st.totalChargeHits >= 10) checkAch('charge_10');
+
+  // Big win gap
+  const gap = Math.abs(game.p1.score - game.p2.score);
+  if (p1Won && gap >= 7) checkAch('big_win');
+
+  // Points milestones
+  if (st.totalPoints >= 5000)  checkAch('pts_5000');
+  if (st.totalPoints >= 10000) checkAch('pts_10000');
+
+  // Tournament win (checked in tournament code)
+  // Meta achievements
+  const achAfter = loadAch();
+  if (achAfter.length >= 15) checkAch('theachiever');
+  if (achAfter.length >= 25) checkAch('legend');
+  if (achAfter.length >= ACHIEVEMENTS.length - 1) checkAch('ponggod');
+
+  // All-rounder (win in every mode)
+  st.wonModes = st.wonModes || {};
+  if (p1Won) st.wonModes[game.mode] = true;
+  const ALL_MODES = ['classic','survival','laststand','multiball','draft'];
+  if (ALL_MODES.every(m => st.wonModes[m])) checkAch('mode_all');
+
+  // Update daily quest progress
+  updateDailyQuests(p1Won, st);
 
   saveStats(st);
 
@@ -3706,14 +3972,14 @@ function endGame(winner) {
       }, i * 25);
     }
     // Bot speech on player win
-    if (game.opponent !== '2p' && tmt.bot) showBotSpeech(tmt.bot.wins[Math.floor(Math.random()*tmt.bot.wins.length)]);
+    if (game.opponent !== '2p' && game._activeBot) showBotSpeech(game._activeBot.wins[Math.floor(Math.random()*game._activeBot.wins.length)]);
   } else {
     const n = game.opponent === '2p' ? 'PLAYER 2 WINS' : (tmt.bot ? tmt.bot.name.toUpperCase() + ' WINS' : 'AI WINS');
     winnerEl.innerHTML = `<div style="font-size:28px;letter-spacing:4px">${n}</div>`;
     winnerEl.style.color = '#ff9600';
     winnerEl.style.textShadow = '0 0 40px #ff960099';
     // Bot trash talk on bot win
-    if (tmt.bot) showBotSpeech(tmt.bot.taunts[Math.floor(Math.random()*tmt.bot.taunts.length)]);
+    if (game._activeBot) showBotSpeech(game._activeBot.taunts[Math.floor(Math.random()*game._activeBot.taunts.length)]);
   }
   if (game.mode === 'laststand') scoreEl.textContent = `LIVES: ${game.p1.lives}  —  ${game.p2.lives}`;
   else if (game.mode === 'survival') scoreEl.textContent = `RALLY: ${game.maxRallyThisGame}`;
@@ -3790,9 +4056,21 @@ function startGame() {
   document.getElementById('draft-timer-bar-wrap').style.display = 'none';
 
   // Reset players (keep mode/opponent)
+  // If VS BOT (not tournament, not 2p), use the selected bot's id for the AI profile
+  if (game.opponent !== '2p' && !game._tmtGame && _selectedBot) {
+    game.opponent = _selectedBot.id;
+    tmt.bot = null; // not a tournament game, but wire bot for speech
+    game._activeBot = _selectedBot;
+  } else if (game._tmtGame) {
+    game._activeBot = tmt.bot;
+  } else {
+    game._activeBot = null;
+  }
+  game._tmtGame = false;
   const p1 = game.p1 = makePlayer(true);
   const p2 = game.p2 = makePlayer(false);
-  p2.name = game.opponent === '2p' ? 'PLAYER 2' : ('AI ' + game.opponent.toUpperCase());
+  const activeBot = game._activeBot;
+  p2.name = game.opponent === '2p' ? 'PLAYER 2' : (activeBot ? activeBot.name.toUpperCase() : ('AI ' + game.opponent.toUpperCase()));
 
   // Apply custom loadout if enabled
   if (settings.customLoadout) {
@@ -3825,6 +4103,9 @@ function startGame() {
   game.streakAnnounce = null; // { text, color, t }
   game.rallyDisplay = 0;      // shown rally count
   game.shockwaves = [];       // expanding ring effects on goal
+  game._usedCharge = false;
+  game._chargeHits = 0;
+  game._hitMaxSpeed = false;
 
   game.balls = [];
   game.mbTimer = 0;
@@ -3889,7 +4170,7 @@ function resumeGame() { if (game.paused) pauseGame(); }
 document.addEventListener('keydown', e => {
   game.keys[e.code] = true;
   if (e.code === 'Escape' && document.getElementById('screen-game').classList.contains('active')) pauseGame();
-  if (['BracketLeft','Quote','Space','ArrowUp','ArrowDown','ArrowLeft'].includes(e.code)) e.preventDefault();
+  if (Object.values(controls).includes(e.code)) e.preventDefault();
   // Draft picks
   if (game.draftActive) {
     if (e.code === 'Digit1') draftPick('p1', 0);
@@ -3998,14 +4279,14 @@ function update(dt) {
 
   // Player input
   const p1 = game.p1, p2 = game.p2;
-  const p1Charging = settings.physics && !!game.keys['ShiftLeft'] && p1.stamina > 5 && p1.chargeCooldown <= 0;
+  const p1Charging = settings.physics && !!game.keys[controls.p1Charge] && p1.stamina > 5 && p1.chargeCooldown <= 0;
   const p1spd = PADDLE_SPEED * (1 + getPlayerDraftStacks(p1,'quickfeet') * 0.18) * (p1.turboTimer > 0 ? 1.5 : 1) * (p1Charging ? 0.8 : 1);
   if (p1.frozenFor <= 0) {
-    if (game.keys['KeyW']) p1.dy = -p1spd;
-    else if (game.keys['KeyS']) p1.dy = p1spd;
+    if (game.keys[controls.p1Up]) p1.dy = -p1spd;
+    else if (game.keys[controls.p1Down]) p1.dy = p1spd;
     else p1.dy = 0;
   } else { p1.dy = 0; }
-  updateStamina(p1, !!game.keys['ShiftLeft'], dt);
+  updateStamina(p1, !!game.keys[controls.p1Charge], dt);
 
   if (game.opponent === '2p') {
     const p2Charging = settings.physics && !!game.keys[controls.p2Charge] && p2.stamina > 5 && p2.chargeCooldown <= 0;
@@ -4945,8 +5226,8 @@ function tutLoop(ts) {
   const p1Spd = 5;
 
   // Player paddle movement
-  if (tutState.keys['KeyW']) { tutState.p1Y -= p1Spd; if (step.action === 'move') tutState.actionDone = true; }
-  if (tutState.keys['KeyS']) { tutState.p1Y += p1Spd; if (step.action === 'move') tutState.actionDone = true; }
+  if (tutState.keys[controls.p1Up])   { tutState.p1Y -= p1Spd; if (step.action === 'move') tutState.actionDone = true; }
+  if (tutState.keys[controls.p1Down]) { tutState.p1Y += p1Spd; if (step.action === 'move') tutState.actionDone = true; }
   tutState.p1Y = Math.max(TPAD_H/2, Math.min(TH - TPAD_H/2, tutState.p1Y));
 
   // AI opponent (simple tracking)
@@ -4956,7 +5237,7 @@ function tutLoop(ts) {
 
   // Charge detection
   if (step.action === 'charge') {
-    if (tutState.keys['ShiftLeft']) {
+    if (tutState.keys[controls.p1Charge]) {
       tutState.chargingTime = (tutState.chargingTime || 0) + 1;
     } else if (tutState.chargingTime > 20) {
       tutState.actionDone = true;
@@ -4969,16 +5250,16 @@ function tutLoop(ts) {
   // Dash detection (double-tap W or S)
   if (!tutState._lastW) tutState._lastW = 0;
   if (!tutState._lastS) tutState._lastS = 0;
-  if (tutState.keys['KeyW'] && !tutState._prevW) {
+  if (tutState.keys[controls.p1Up] && !tutState._prevW) {
     if (ts - tutState._lastW < 300 && step.action === 'dash') tutState.actionDone = true;
     tutState._lastW = ts;
   }
-  if (tutState.keys['KeyS'] && !tutState._prevS) {
+  if (tutState.keys[controls.p1Down] && !tutState._prevS) {
     if (ts - tutState._lastS < 300 && step.action === 'dash') tutState.actionDone = true;
     tutState._lastS = ts;
   }
-  tutState._prevW = tutState.keys['KeyW'];
-  tutState._prevS = tutState.keys['KeyS'];
+  tutState._prevW = tutState.keys[controls.p1Up];
+  tutState._prevS = tutState.keys[controls.p1Down];
 
   // Ball movement
   tutState.ballX += tutState.ballVX;
@@ -5043,7 +5324,7 @@ function tutLoop(ts) {
   });
 
   // Charge visual on player paddle (step 3)
-  if (step.action === 'charge' && tutState.keys['ShiftLeft']) {
+  if (step.action === 'charge' && tutState.keys[controls.p1Charge]) {
     const pct = Math.min(1, (tutState.chargingTime || 0) / 60);
     tc.fillStyle = '#ffe066';
     tc.fillRect(p1X, tutState.p1Y + TPAD_H/2 - TPAD_H*pct, TPAD_W, TPAD_H * pct);
@@ -5325,6 +5606,9 @@ function tmtRecordResult(winner) {
       if (tmt.p1Wins >= need) {
         wtxt.textContent = '🏆 PLAYER 1 WINS THE SERIES!';
         wtxt.style.color = '#00ffff';
+        checkAch('tmt_win');
+        if (tmt.p2Wins === 0) checkAch('tmt_perfect');
+        awardCoins(200);
         if (tmt.bot) setTimeout(() => showBotSpeech(getBotTaunt(tmt.bot, 'taunt')), 800);
       } else {
         const botLabel = tmt.bot ? (tmt.bot.emoji + ' ' + tmt.bot.name) : 'PLAYER 2';
