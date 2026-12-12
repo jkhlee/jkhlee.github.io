@@ -311,9 +311,9 @@ body.stats-active{align-items:flex-start}
   <div class="auth-box">
     <div class="auth-title" style="color:#00ffff">PONG+</div>
     <div class="auth-subtitle">Sign in to track your stats &amp; achievements</div>
-    <input id="login-username" class="auth-input" type="text" placeholder="Username" autocomplete="off" oninput="onLoginUsernameType()" onkeydown="if(event.key==='Enter')document.getElementById('login-password').focus()">
+    <input id="login-username" class="auth-input" type="text" placeholder="Username" autocomplete="username" oninput="onLoginUsernameType()" onkeydown="if(event.key==='Enter')document.getElementById('login-password').focus()">
     <div id="recent-accounts-row" style="display:none;flex-wrap:wrap;gap:6px"></div>
-    <input id="login-password" class="auth-input" type="password" placeholder="Password" autocomplete="off" onkeydown="if(event.key==='Enter')doLogin()">
+    <input id="login-password" class="auth-input" type="password" placeholder="Password" autocomplete="current-password" onkeydown="if(event.key==='Enter')doLogin()">
     <div class="auth-error" id="login-error"></div>
     <button class="auth-btn auth-btn-primary" onclick="doLogin()">SIGN IN</button>
     <div class="auth-divider">— or —</div>
@@ -327,7 +327,7 @@ body.stats-active{align-items:flex-start}
   <div class="auth-box">
     <div class="auth-title" style="color:#00ffff">CREATE ACCOUNT</div>
     <div class="auth-subtitle">3–18 chars · letters, numbers, _ only</div>
-    <input id="create-username" class="auth-input" type="text" placeholder="Username" maxlength="18" autocomplete="off" oninput="clearCreateError()">
+    <input id="create-username" class="auth-input" type="text" placeholder="Username" maxlength="18" autocomplete="username" oninput="clearCreateError()">
     <input id="create-password" class="auth-input" type="password" placeholder="Password (min 4 chars)" autocomplete="new-password" oninput="clearCreateError()">
     <input id="create-confirm" class="auth-input" type="password" placeholder="Confirm password" autocomplete="new-password" onkeydown="if(event.key==='Enter')doCreateAccount()">
     <div class="auth-error" id="create-error"></div>
@@ -940,7 +940,7 @@ function removeRemembered(u) {
 /* ════════════════════════════════════════════════════════════
    AUTH ACTIONS (Supabase)
 ════════════════════════════════════════════════════════════ */
-function usernameToEmail(u) { return u.toLowerCase() + '@pongplus.game'; }
+function usernameToEmail(u) { return u.toLowerCase() + '@pongplus.gg'; }
 
 async function doCreateAccount() {
   const username = document.getElementById('create-username').value.trim();
