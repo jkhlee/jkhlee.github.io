@@ -2428,10 +2428,24 @@ function drawBackground(ts) {
   const courtColor = t === 'retro' ? '#00ff0022' : '#ffffff12';
   const lineColor  = t === 'retro' ? '#00ff0044' : '#ffffff22';
 
-  // Court outer border
-  ctx.strokeStyle = lineColor;
+  // Court outer border — flash scorer's color on goal
+  let borderColor = lineColor;
+  if (game.borderFlash && game.borderFlash.t > 0) {
+    game.borderFlash.t -= 0.045;
+    const bf = Math.max(0, game.borderFlash.t);
+    borderColor = game.borderFlash.color;
+    ctx.lineWidth = 2 + bf * 10;
+    ctx.shadowBlur = 20 + bf * 60;
+    ctx.shadowColor = borderColor;
+    ctx.strokeStyle = borderColor;
+    ctx.globalAlpha = 0.4 + bf * 0.6;
+    ctx.strokeRect(2, 2, W-4, H-4);
+    ctx.globalAlpha = 1;
+    ctx.lineWidth = 2;
+  }
+  ctx.strokeStyle = borderColor;
   ctx.lineWidth = 2;
-  ctx.shadowBlur = 8; ctx.shadowColor = lineColor;
+  ctx.shadowBlur = 8; ctx.shadowColor = borderColor;
   ctx.strokeRect(2, 2, W-4, H-4);
   ctx.shadowBlur = 0;
 
@@ -2489,6 +2503,20 @@ function updateShake(dt) {
 /* ════════════════════════════════════════════════════════════
    PARTICLES
 ════════════════════════════════════════════════════════════ */
+function spawnParticlesDir(x, y, color, count, centerAngle, spread) {
+  if (!settings.particles) return;
+  for (let i = 0; i < count; i++) {
+    const angle = centerAngle + (Math.random() - 0.5) * spread;
+    const spd = 2 + Math.random() * 7;
+    game.particles.push({
+      x, y,
+      vx: Math.cos(angle) * spd, vy: Math.sin(angle) * spd,
+      life: 1, decay: 0.025 + Math.random() * 0.025,
+      size: 2 + Math.random() * 3,
+      color
+    });
+  }
+}
 function spawnParticles(x, y, color, count=12, big=false) {
   if (!settings.particles) return;
   for (let i = 0; i < count; i++) {
@@ -3276,8 +3304,16 @@ function collideBallPaddle(ball, player, pX, isLeft) {
   if (game.rallyCount > game.maxRallyThisGame) game.maxRallyThisGame = game.rallyCount;
 
   audio.hit(ball.speed);
-  spawnParticles(ball.x, ball.y, player.color, 10);
-  triggerShake(ball.speed > 15 ? 4 : 2);
+  // Directional burst — particles fan out in ball travel direction
+  const hitDir = isLeft ? 1 : -1;
+  const hitCount = Math.floor(8 + ball.speed * 0.6);
+  spawnParticlesDir(ball.x, ball.y, player.color, hitCount, hitDir * Math.PI * 0.5, Math.PI * 0.7);
+  spawnParticles(ball.x, ball.y, '#ffffff', 4); // white impact flash
+  triggerShake(ball.speed > 18 ? 5 : ball.speed > 10 ? 3 : 1.5);
+  // Hit-stop: harder hits = more freeze frames
+  if (ball.speed > 14) game.hitStopFrames = ball.speed > 20 ? 4 : 2;
+  // Paddle squish
+  player.squish = 1; // 1 = full squish, decays in drawPaddle
 
   // Rally achievements
   if (game.rallyCount >= 10) checkAch('rally_10');
@@ -3338,7 +3374,9 @@ function handleScore(side) {
   }
 
   audio.score();
-  triggerShake(9);
+  triggerShake(12);
+  game.slowMo = 18; // ~18 dt-ticks of slow-mo ≈ 0.3s at 60fps
+  game.hitStopFrames = 6; // freeze for 6 frames on score
 
   if (game.mode === 'laststand') {
     if (side === 'left') { game.p1.lives--; game.flashColor = '#ff0000'; }
@@ -3349,7 +3387,8 @@ function handleScore(side) {
       game.scoreFlash.p2 = 1;
       game.flashColor = game.p2.color;
       game.goalText = { text:'GOAL!', color: game.p2.color, timer: 1.5 };
-      spawnParticles(W-40, CY, game.p2.color, 40, true);
+      spawnParticles(W-40, CY, game.p2.color, 60, true);
+      game.borderFlash = { color: game.p2.color, t: 1 };
       checkAch('first_point');
       const deficit = game.p2.score - game.p1.score;
       if (deficit > (game._maxDeficit_p1 || 0)) game._maxDeficit_p1 = deficit;
@@ -3358,7 +3397,8 @@ function handleScore(side) {
       game.scoreFlash.p1 = 1;
       game.flashColor = game.p1.color;
       game.goalText = { text:'GOAL!', color: game.p1.color, timer: 1.5 };
-      spawnParticles(40, CY, game.p1.color, 40, true);
+      spawnParticles(40, CY, game.p1.color, 60, true);
+      game.borderFlash = { color: game.p1.color, t: 1 };
       checkAch('first_point');
       const deficit = game.p1.score - game.p2.score;
       if (deficit > (game._maxDeficit_p2 || 0)) game._maxDeficit_p2 = deficit;
@@ -3633,6 +3673,9 @@ function startGame() {
   game.draftActive = false; game.newAchievements = [];
   game.paused = false;
   game.shake = { x:0, y:0, dur:0, strength:0 };
+  game.hitStopFrames = 0;
+  game.slowMo = 0;
+  game.borderFlash = null;
 
   game.balls = [];
   game.mbTimer = 0;
@@ -4154,7 +4197,13 @@ function render(ts) {
 }
 
 function drawPaddle(player, x) {
-  const h = player.height;
+  // Squish effect: briefly squash the paddle horizontally on hit
+  if (player.squish === undefined) player.squish = 0;
+  if (player.squish > 0) player.squish -= 0.12;
+  const squishAmt = Math.max(0, player.squish);
+  const h = player.height * (1 + squishAmt * 0.18);
+  const drawW = PADDLE_W * (1 - squishAmt * 0.35);
+  const drawX = x + (PADDLE_W - drawW) / 2;
   const y = player.y - h/2;
 
   // Resolve skin colours (P1 gets skin, P2 keeps their colour)
@@ -4167,30 +4216,30 @@ function drawPaddle(player, x) {
   if (settings.physics && player.chargeLevel > 0) {
     const chargeH = h * player.chargeLevel;
     ctx.fillStyle = c1 + '55';
-    ctx.fillRect(x, y + h - chargeH, PADDLE_W, chargeH);
+    ctx.fillRect(drawX, y + h - chargeH, drawW, chargeH);
     ctx.shadowBlur = 18 + player.chargeLevel * 30;
     ctx.shadowColor = '#ffffff';
   }
 
   // Paddle body
-  const grad = ctx.createLinearGradient(x, y, x + PADDLE_W, y);
+  const grad = ctx.createLinearGradient(drawX, y, drawX + drawW, y);
   grad.addColorStop(0, c1);
   grad.addColorStop(1, c2);
   ctx.fillStyle = grad;
   ctx.shadowBlur = player.chargeCooldown > 0 ? 6 : 22;
   ctx.shadowColor = glow;
-  ctx.beginPath(); ctx.roundRect(x, y, PADDLE_W, h, 3); ctx.fill();
+  ctx.beginPath(); ctx.roundRect(drawX, y, drawW, h, 3); ctx.fill();
   ctx.shadowBlur = 0;
   // Outline for pop
   ctx.strokeStyle = 'rgba(255,255,255,0.35)';
   ctx.lineWidth = 1.2;
-  ctx.beginPath(); ctx.roundRect(x, y, PADDLE_W, h, 3); ctx.stroke();
+  ctx.beginPath(); ctx.roundRect(drawX, y, drawW, h, 3); ctx.stroke();
 
   // Frozen border
   if (player.frozenFor > 0) {
     ctx.strokeStyle = '#44aaff'; ctx.lineWidth = 2.5;
     ctx.shadowBlur = 10; ctx.shadowColor = '#44aaff';
-    ctx.beginPath(); ctx.roundRect(x-2, y-2, PADDLE_W+4, h+4, 4); ctx.stroke();
+    ctx.beginPath(); ctx.roundRect(drawX-2, y-2, drawW+4, h+4, 4); ctx.stroke();
     ctx.shadowBlur = 0;
   }
 
@@ -4420,19 +4469,27 @@ function drawHUD(ts) {
   ctx.fillStyle = '#ffffff12';
   ctx.fillText(`P1: W/S  L-Shift=charge  E=nova  D=turbo    P2: ${keyLabel(controls.p2Up)}/${keyLabel(controls.p2Down)}  ${keyLabel(controls.p2Charge)}=charge  I=nova  K=turbo    ESC=pause`, CX, H - 10);
 
-  // Goal text animation
+  // Goal text animation — dramatic bounce-in with glow rings
   if (game.goalText && game.goalText.timer > 0) {
     const frac = Math.min(1, game.goalText.timer / 1.5);
-    const scale = 1 + (1 - frac) * 0.5; // start big, settle to normal
-    const alpha = frac > 0.3 ? 1 : frac / 0.3;
+    // Overshoot bounce: scale overshoots 1.3 then settles
+    const prog = 1 - frac; // 0→1 as animation plays
+    const bounce = prog < 0.3 ? (prog / 0.3) * 1.4 : (1.4 - 0.4 * ((prog - 0.3) / 0.7));
+    const alpha = frac > 0.25 ? 1 : frac / 0.25;
+    const c = game.goalText.color;
     ctx.save();
-    ctx.translate(CX, CY - 20);
-    ctx.scale(scale, scale);
+    ctx.translate(CX, CY - 10);
+    ctx.scale(bounce, bounce);
     ctx.globalAlpha = alpha;
-    ctx.font = 'bold 72px monospace'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-    ctx.fillStyle = game.goalText.color;
-    ctx.shadowBlur = 40; ctx.shadowColor = game.goalText.color;
+    // Outer glow ring
+    ctx.shadowBlur = 80; ctx.shadowColor = c;
+    ctx.font = `bold 76px monospace`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.fillStyle = c;
     ctx.fillText('GOAL!', 0, 0);
+    // White outline
+    ctx.strokeStyle = '#ffffff';
+    ctx.lineWidth = 2;
+    ctx.strokeText('GOAL!', 0, 0);
     ctx.shadowBlur = 0;
     ctx.restore();
     ctx.globalAlpha = 1;
@@ -4448,6 +4505,21 @@ function gameLoop(ts) {
   let dt = (ts - game.lastTime) / (1000/60);
   game.lastTime = ts;
   dt = Math.min(dt, 3);
+
+  // Hit-stop: freeze game for a few frames on hard hit
+  if (game.hitStopFrames > 0) {
+    game.hitStopFrames--;
+    render(ts);
+    game.animId = requestAnimationFrame(gameLoop);
+    return;
+  }
+
+  // Slow-mo on score
+  if (game.slowMo > 0) {
+    game.slowMo -= dt;
+    dt *= 0.15;
+  }
+
   update(dt);
   render(ts);
   if (game.running && !game.paused) game.animId = requestAnimationFrame(gameLoop);
