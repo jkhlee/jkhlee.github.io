@@ -8,8 +8,8 @@
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <style>
 *,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
-body{background:radial-gradient(ellipse at center,#12122a 0%,#05050f 70%);color:#e0e0e0;font-family:'Segoe UI',system-ui,sans-serif;display:flex;justify-content:center;align-items:center;min-height:100vh;overflow-x:hidden;overflow-y:auto;user-select:none}
-#scale-wrapper{transform-origin:top center}
+body{background:radial-gradient(ellipse at center,#12122a 0%,#05050f 70%);color:#e0e0e0;font-family:'Segoe UI',system-ui,sans-serif;display:flex;justify-content:center;align-items:center;width:100vw;height:100vh;overflow:hidden;user-select:none}
+#scale-wrapper{transform-origin:center center;border-radius:12px;box-shadow:0 0 60px 8px #2a2a6a,0 0 0 1px #ffffff18}
 #app{position:relative;width:900px;display:flex;flex-direction:column;align-items:center}
 .screen{display:none;width:900px;min-height:580px;position:relative;flex-direction:column;align-items:center;justify-content:center}
 .screen.active{display:flex}
@@ -5002,15 +5002,8 @@ function gameLoop(ts) {
 ════════════════════════════════════════════════════════════ */
 function handleResize() {
   const wrap = document.getElementById('scale-wrapper');
-  const vw = window.innerWidth;
-  const vh = window.innerHeight;
-  const sc = Math.min(vw / 920, vh / 600); // always fill — scales both up and down
+  const sc = Math.min(window.innerWidth / 920, window.innerHeight / 600);
   wrap.style.transform = `scale(${sc})`;
-  wrap.style.transformOrigin = 'top center';
-  const scaledH = 600 * sc;
-  document.body.style.paddingTop = `${Math.max(0, (vh - scaledH) / 2)}px`;
-  document.body.style.minHeight = '100vh';
-  document.body.style.alignItems = 'center';
 }
 window.addEventListener('resize', handleResize);
 handleResize();
