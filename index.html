@@ -894,6 +894,7 @@ html,body{overscroll-behavior:none;-webkit-touch-callout:none}
 <!-- GAME OVER -->
 <div id="screen-gameover" class="screen">
   <img id="go-mascot" src="assets/mascot_happy.png" alt="" style="width:84px;height:auto;margin-bottom:-6px;animation:mascotBob 1.6s ease-in-out infinite" onerror="this.style.display='none'">
+  <div id="go-quote" style="font-size:12px;color:#9fe;font-style:italic;letter-spacing:.5px;margin:2px 0 4px;min-height:16px"></div>
   <div id="winner-display"></div>
   <div id="final-score"></div>
   <div id="xp-gain-display"></div>
@@ -6982,6 +6983,20 @@ function levelUpCheck(st, oldXp, newXp) {
   if (out.length) setTimeout(() => econToast(`⬆️ <b>LEVEL ${b}!</b><br>${out.map(o => o.text).join('<br>')}`, 4500), 1500);
   return out;
 }
+/* Daily login bonus: consecutive days pay more (cap day 7), resets if a day is missed */
+function claimDailyBonus() {
+  const s = loadStats(), today = getTodayKey();
+  if (s.lastLogin === today) return;
+  const y = new Date(); y.setDate(y.getDate() - 1);
+  const yKey = `${y.getFullYear()}-${y.getMonth()}-${y.getDate()}`;
+  s.loginStreak = (s.lastLogin === yKey) ? Math.min(7, (s.loginStreak || 0) + 1) : 1;
+  s.lastLogin = today;
+  const bonus = 20 + s.loginStreak * 10;
+  s.coins = (s.coins || 0) + bonus;
+  saveStats(s);
+  try { const e = document.getElementById('menu-coins-n'); if (e) e.textContent = (s.coins).toLocaleString(); } catch(e) {}
+  setTimeout(() => econToast(`📅 <b>DAILY BONUS · Day ${s.loginStreak}</b><br><span style="color:#ffe066">+${bonus} 🪙</span><br><span style="font-size:10px;color:#aab">Come back tomorrow for even more (max day 7)</span>`, 4200), 900);
+}
 function refreshLevelPill() {
   const li = levelInfo(loadStats().xp || 0);
   const n = document.getElementById('menu-level-n'), f = document.getElementById('menu-level-fill');
@@ -7037,8 +7052,12 @@ _gameFinishHooks.push(w => { _lastP1Won = w; });
 /* ── Navigation hook ── */
 function econNav(id) {
   if (typeof onlNav === 'function') { try { onlNav(id); } catch(e) { console.warn('onlNav', e); } }
-  if (id === 'gameover') { const m = document.getElementById('go-mascot'); if (m) m.src = 'assets/mascot_' + (_lastP1Won ? 'happy' : 'sad') + '.png'; }
-  if (id === 'menu') { refreshLevelPill(); const e = document.getElementById('menu-coins-n'); if (e) e.textContent = (loadStats().coins || 0).toLocaleString(); }
+  if (id === 'gameover') {
+    const m = document.getElementById('go-mascot'); if (m) m.src = 'assets/mascot_' + (_lastP1Won ? 'happy' : 'sad') + '.png';
+    const q = document.getElementById('go-quote');
+    if (q) { const L = _lastP1Won ? ['Ping: "That was beautiful!"', 'Ping: "I felt that one in my bones!"', 'Ping: "Champion material!"', 'Ping: "Again, again, again!"'] : ['Ping: "Shake it off — rematch?"', 'Ping: "I\'ve seen worse... barely."', 'Ping: "Watch the angles next time!"', 'Ping: "We learn, we bounce back!"']; q.textContent = L[Math.floor(Math.random() * L.length)]; }
+  }
+  if (id === 'menu') { refreshLevelPill(); if (!_fbUser || _fbCache) { try { claimDailyBonus(); } catch(e) {} } const e = document.getElementById('menu-coins-n'); if (e) e.textContent = (loadStats().coins || 0).toLocaleString(); }
   if (id === 'shop') { syncActiveSkin(); renderShop(); }
   if (id === 'quests') renderQuests();
   if (id === 'story') renderStory();
