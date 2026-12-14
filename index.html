@@ -1773,6 +1773,7 @@ const RANK_TIERS = [
 ];
 
 /* Difficulty → reward multiplier (easy:medium:hard:impossible = 3:4:5:10) */
+function rankBadge(tier, px) { return `<img src="assets/rank_${tier.name.toLowerCase()}.png" alt="${tier.name}" style="width:${px}px;height:${px}px;object-fit:contain;vertical-align:middle" onerror="this.replaceWith(document.createTextNode('${tier.icon}'))">`; }
 function botAvatar(b, px) { return `<img src="assets/bot_${b.id}.png" alt="${b.name}" style="width:${px}px;height:${px}px;object-fit:contain" onerror="this.replaceWith(document.createTextNode('${b.emoji}'))">`; }
 const DIFF_MULT = { easy:3, medium:4, hard:5, god:10 };
 function diffLabel(d) { return d === 'god' ? 'impossible' : d; }
@@ -2103,7 +2104,7 @@ function renderStatsScreen() {
   // ── Rank (locked preview) ──────────────────────
   const rankInfo = getRankInfo(s.rankXp || 0);
   document.getElementById('st-rank-display').innerHTML =
-    `<span style="color:${rankInfo.tier.color}">${rankInfo.tier.icon} ${rankInfo.fullName}</span>`;
+    `<span style="color:${rankInfo.tier.color}">${rankBadge(rankInfo.tier, 22)} ${rankInfo.fullName}</span>`;
 
   // ── Rank ladder teaser ─────────────────────────
   const ladderEl = document.getElementById('rank-ladder-tiers');
@@ -2111,7 +2112,7 @@ function renderStatsScreen() {
   const seenNames = new Set();
   const ladderTiers = RANK_TIERS.filter(t => { if(seenNames.has(t.name)) return false; seenNames.add(t.name); return true; });
   ladderEl.innerHTML = ladderTiers.map(t =>
-    `<div class="rank-pip" style="border-color:${t.color}22;color:${t.color}">${t.icon} ${t.name}</div>`
+    `<div class="rank-pip" style="border-color:${t.color}22;color:${t.color}">${rankBadge(t, 16)} ${t.name}</div>`
   ).join('');
 
   // ── Achievements grid ──────────────────────────
@@ -7391,14 +7392,14 @@ function rkRender() {
   const s = loadStats(), info = getRankInfo(s.rankXp || 0);
   const pct = info.isMax ? 100 : Math.min(100, info.xpInTier / info.xpForNext * 100);
   const nextT = RANK_TIERS[RANK_TIERS.indexOf(info.tier) + 1];
-  document.getElementById('rk-card').innerHTML = `<div style="font-size:54px;filter:drop-shadow(0 0 14px ${info.tier.color})">${info.tier.icon}</div>
+  document.getElementById('rk-card').innerHTML = `<div style="font-size:54px;filter:drop-shadow(0 0 14px ${info.tier.color})">${rankBadge(info.tier, 64)}</div>
     <div style="flex:1;text-align:left"><div style="font-size:22px;font-weight:900;letter-spacing:3px;color:${info.tier.color}">${info.fullName.toUpperCase()}</div>
     <div style="font-size:11px;color:#888;margin-top:2px">${s.rankXp || 0} RP${nextT ? ` · ${nextT.min - (s.rankXp || 0)} to ${nextT.name}${nextT.div ? ' ' + nextT.div : ''}` : ' · MAX RANK'}</div>
     <div class="rk-bar"><div style="width:${pct}%"></div></div></div>
     <div style="text-align:right;font-size:12px;color:#aaa;line-height:1.7"><span style="color:#44ff99">${s.rankedW || 0}</span> W · <span style="color:#ff6666">${s.rankedL || 0}</span> L</div>`;
   const seen = new Set();
   document.getElementById('rk-ladder').innerHTML = RANK_TIERS.filter(t => !seen.has(t.name) && seen.add(t.name)).map(t =>
-    `<span class="rank-pip" style="display:inline-block;margin:2px;border-color:${t.color}${t.name === info.tier.name ? 'ff' : '33'};color:${t.color};${t.name === info.tier.name ? 'background:' + t.color + '22' : ''}">${t.icon} ${t.name}</span>`).join('');
+    `<span class="rank-pip" style="display:inline-block;margin:2px;border-color:${t.color}${t.name === info.tier.name ? 'ff' : '33'};color:${t.color};${t.name === info.tier.name ? 'background:' + t.color + '22' : ''}">${rankBadge(t, 16)} ${t.name}</span>`).join('');
   if (!ONL.qch) { document.getElementById('rk-find').style.display = ''; document.getElementById('rk-cancel').style.display = 'none'; document.getElementById('rk-bot').style.display = 'none'; rkStatus(_fbUser ? '' : '🔒 Sign in to an account to play ranked (Accounts button on the menu).'); }
 }
 function rkApplyDelta(win, diff, bot) {
