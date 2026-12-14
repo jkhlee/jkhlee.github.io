@@ -3398,6 +3398,7 @@ function predictBallY(ball) {
 }
 
 function updateAI(dt) {
+  if (game._tutorial) { if (typeof tutDummyAI === 'function') tutDummyAI(dt); return; }
   if (game.opponent === '2p') return;
   const prof = AI_PROFILES[game.opponent] || AI_PROFILES.medium;
   const p2 = game.p2;
@@ -3652,6 +3653,7 @@ function executeDash(player, dir) {
   // Big burst at landing spot
   spawnParticles(px, player.y, player.color, 20, true);
   player.squish = 1.6; // stronger squash on dash
+  if (player === game.p1) game._dashes = (game._dashes || 0) + 1;
 }
 
 /* ════════════════════════════════════════════════════════════
@@ -3945,6 +3947,7 @@ function handleScoreMultiball(side) {
 }
 
 function handleScore(side) {
+  if (game._tutorial) { if (typeof tutOnGoal === 'function') tutOnGoal(side); return; }
   // Rewind — losing player's Rewind ability triggers before point is awarded
   if (game.mode === 'powerup') {
     const loser = side === 'left' ? game.p1 : game.p2;
@@ -6559,6 +6562,306 @@ function econNav(id) {
     if (btn) { btn.textContent = ok ? 'DRAFT (Choose cards)' : `🔒 DRAFT (${getUnlockedCards(loadStats()).length}/5 cards)`; btn.style.opacity = ok ? '' : '.55'; }
     if (!ok && settings.puVariant === 'draft') { settings.puVariant = 'random'; document.querySelectorAll('.var-btn').forEach(el => el.classList.toggle('selected', el.dataset.var === 'random')); }
   }
+}
+</script>
+
+<div id="tut2-box" style="display:none">
+  <div id="tut2-step"></div>
+  <div id="tut2-title"></div>
+  <div id="tut2-text"></div>
+  <div id="tut2-bar"><div id="tut2-bar-fill"></div></div>
+  <div id="tut2-prog"></div>
+  <div id="tut2-btns">
+    <button id="tut2-next" onclick="tut2Next()">NEXT →</button>
+    <button id="tut2-skipstep" onclick="tut2SkipStep()">SKIP STEP</button>
+    <button id="tut2-exit" onclick="tut2Exit(true)">EXIT</button>
+  </div>
+</div>
+<div id="tut2-ring" style="display:none"></div>
+
+<style>
+#tut2-box{position:fixed;z-index:9500;width:340px;background:#07071aee;border:1.5px solid #00ffff88;border-radius:10px;padding:10px 14px 10px;box-shadow:0 0 22px #00ffff33;font-family:inherit;transform-origin:top left;pointer-events:auto;text-align:left}
+#tut2-step{font-size:9px;letter-spacing:2px;color:#00ffff99}
+#tut2-title{font-size:15px;font-weight:800;letter-spacing:2px;color:#00ffff;margin:2px 0 4px}
+#tut2-text{font-size:12px;line-height:1.5;color:#dde}
+#tut2-text kbd{background:#ffffff18;border:1px solid #ffffff44;border-bottom-width:2px;border-radius:4px;padding:0 6px;font-size:11px;font-family:inherit;color:#fff;font-weight:700}
+#tut2-text b{color:#ffe066}
+#tut2-bar{height:5px;background:#ffffff18;border-radius:3px;overflow:hidden;margin-top:8px;display:none}
+#tut2-bar-fill{height:100%;width:0;background:linear-gradient(90deg,#00ffff,#44ff99);transition:width .25s}
+#tut2-prog{font-size:10px;color:#9ab;margin-top:3px;min-height:12px}
+#tut2-btns{display:flex;gap:6px;margin-top:6px}
+#tut2-btns button{flex:1;padding:6px 4px;font-size:10px;font-weight:800;letter-spacing:1.5px;border-radius:4px;cursor:pointer;border:1px solid #ffffff33;background:#ffffff0c;color:#aab}
+#tut2-btns #tut2-next{border-color:#00ffff;color:#00ffff;background:#00ffff18}
+#tut2-btns #tut2-exit{flex:0 0 auto;padding:6px 10px}
+#tut2-ring{position:fixed;z-index:9400;border:3px solid #ffe066;border-radius:8px;box-shadow:0 0 18px #ffe066aa;pointer-events:none;animation:ringPulse 1s ease-in-out infinite}
+@keyframes ringPulse{0%,100%{box-shadow:0 0 8px #ffe066aa;transform:scale(1)}50%{box-shadow:0 0 26px #ffe066;transform:scale(1.04)}}
+</style>
+
+<script id="tut2-script">
+'use strict';
+/* ════════════════════════════════════════════════════════════
+   INTERACTIVE TUTORIAL — runs on the REAL engine.
+   Part 1: Training arena (real physics, charge, dash, spin, abilities)
+   Part 2: Guided menu tour (you click the real buttons)
+════════════════════════════════════════════════════════════ */
+const T2 = { on:false, idx:0, steps:[], snap:null, timer:null, v:{}, phase:'train', ringSel:null, clickHandler:null, side:'bottom', sideT:0 };
+const kb = c => `<kbd>${keyLabel(c)}</kbd>`;
+
+function t2Steps() {
+  return [
+    { title:'Welcome to the Training Arena', info:true,
+      text:() => `This is the <b>real game</b> with a friendly trainer who returns your shots. Nothing here counts toward your stats. Each step waits for <b>you</b> to actually do it.` },
+    { title:'1 · Move', goal:150, unit:'px',
+      text:() => `Move your paddle up and down with ${kb(controls.p1Up)} and ${kb(controls.p1Down)}.`,
+      init:() => { T2.v.last = game.p1.y; T2.v.moved = 0; },
+      tick:() => { T2.v.moved += Math.abs(game.p1.y - T2.v.last); T2.v.last = game.p1.y; return T2.v.moved; } },
+    { title:'2 · Return the ball', goal:3, unit:'returns',
+      text:() => `Line your paddle up with the ball and <b>hit it back</b> 3 times. Where on the paddle it lands changes the angle.`,
+      init:() => { T2.v.hits = 0; }, tick:() => T2.v.hits },
+    { title:'3 · Spin', goal:2, unit:'spin hits',
+      text:() => `<b>Move</b> your paddle (${kb(controls.p1Up)}/${kb(controls.p1Down)}) <i>while</i> the ball hits it to put spin on it. A glowing ring shows the curve. Do it twice.`,
+      init:() => { T2.v.spins = 0; }, tick:() => T2.v.spins },
+    { title:'4 · Charge shot', goal:1, unit:'charge shot',
+      text:() => `<b>Hold</b> ${kb(controls.p1Charge)} to charge — your paddle glows and the stamina bar beside it drains. <b>Release</b> just as the ball arrives for a power shot.`,
+      init:() => { game.p1.stamina = 100; game.p1.chargeCooldown = 0; T2.v.c0 = game._chargeHits || 0; },
+      tick:() => (game._chargeHits || 0) - T2.v.c0 },
+    { title:'5 · Dash', goal:1, unit:'dash',
+      text:() => `<b>Double-tap</b> ${kb(controls.p1Up)} or ${kb(controls.p1Down)} quickly to dash across the court. A dash costs stamina, so use it to save a shot you can't reach.`,
+      init:() => { game.p1.stamina = 100; T2.v.d0 = game._dashes || 0; }, tick:() => (game._dashes || 0) - T2.v.d0 },
+    { title:'6 · Turbo ability', goal:1, unit:'turbo',
+      text:() => `Power-up cards give abilities. We lent you <b>Turbo</b>: press ${kb('KeyD')} for 5 seconds of extra speed and charge power.`,
+      init:() => { T2.grant('turbo'); T2.v.t = 0; }, tick:() => { if (game.p1.turboTimer > 0) T2.v.t = 1; return T2.v.t; } },
+    { title:'7 · Supernova', goal:2, unit:'of 2',
+      text:() => `Now <b>Supernova</b>: press ${kb('KeyE')} to arm it, then charge (${kb(controls.p1Charge)}) and release for a <b>8× power</b> shot.`,
+      init:() => { T2.grant('supernova'); T2.v.armed = 0; game.p1.supernovaCooldown = 0; game.p1.stamina = 100; },
+      tick:() => { if (game.p1.snovaArmed) T2.v.armed = 1; return game.p1.supernovaCooldown > 0 ? 2 : T2.v.armed; } },
+    { title:'8 · Pause', goal:1, unit:'pause',
+      text:() => `Press ${kb('Escape')} to pause the game any time.`,
+      init:() => { T2.revoke(); }, tick:() => game.paused ? 1 : 0 },
+    { title:'9 · Resume', goal:1, unit:'resume',
+      text:() => `This is the pause menu: <b>RESUME</b>, <b>RESTART</b> or <b>QUIT</b>. Click <b>RESUME</b> to continue.`,
+      tick:() => game.paused ? 0 : 1 },
+    { title:'Training complete!', info:true, nextLabel:'START MENU TOUR →',
+      text:() => `You know every control. Now a quick tour of the real menus — I'll highlight the buttons and <b>you click them</b>.` },
+  ];
+}
+T2.grant = id => { const p = game.p1; if (!p.draftPowerups.find(d => d.id === id)) p.draftPowerups.push({ id, stacks:1 }); game.mode = 'powerup'; settings.puVariant = 'draft'; game.draftTimer = 1e9; game.draftPending = false; T2.v.granted = true; };
+T2.revoke = () => { game.p1.draftPowerups = game.p1.draftPowerups.filter(d => d.id !== 'turbo' && d.id !== 'supernova'); game.p1.snovaArmed = false; game.p1.turboTimer = 0; game.mode = 'classic'; recalcPaddleHeight(); };
+
+/* Menu tour: each step highlights a real element; clicking it advances */
+const TOUR = [
+  { sel:'#screen-menu .mbp', screen:'menu', title:'PLAY', text:'This starts a normal match. Click <b>PLAY</b>.', click:true },
+  { sel:'#screen-mode .mode-card[data-mode="survival"]', screen:'mode', title:'Pick a game mode', text:'Classic, Survival, Time Attack, Last Stand, Multiball and Power-Up. Click <b>Survival</b> to try picking one.', click:true },
+  { sel:'#mode-bot-grid', screen:'mode', title:'Pick your opponent', text:'Each bot plays differently — read their personality under the grid. Click a bot.', click:true },
+  { sel:'#screen-mode .back-btn', screen:'mode', title:'Back', text:'Every screen has a <b>BACK</b> button. Click it to return to the menu.', click:true },
+  { sel:'#screen-menu .menu-btn-grid .mbs:first-child', screen:'menu', title:'RANDOM', text:'<b>RANDOM</b> picks a surprise mode, map and rules but keeps your chosen bot. Great when you can\'t decide. (Press NEXT to continue.)', info:true },
+  { sel:'.menu-mini[onclick*="shop"]', screen:'menu', title:'SHOP', text:'Spend coins on skins, ball trails, maps and power-up cards. Click <b>SHOP</b>.', click:true },
+  { sel:'#shop-tabs .econ-tab[data-tab="trails"]', screen:'shop', title:'Shop tabs', text:'Cards (3 new daily offers!), Skins, Trails and Maps. Click <b>TRAILS</b>.', click:true },
+  { sel:'#screen-shop .back-btn', screen:'shop', title:'Back to menu', text:'Click <b>BACK</b>.', click:true },
+  { sel:'.menu-mini[onclick*="quests"]', screen:'menu', title:'QUESTS', text:'Daily and weekly quests pay coins. Click <b>QUESTS</b>.', click:true },
+  { sel:'#screen-quests .back-btn', screen:'quests', title:'Quests', text:'New quests arrive every day and every Monday. Click <b>BACK</b>.', click:true },
+  { sel:'.menu-mini[onclick*="settings"]', screen:'menu', title:'SETTINGS', text:'Change theme, map, controls and Extra Options. Click <b>SETTINGS</b>.', click:true },
+  { sel:'#screen-settings .back-btn', screen:'settings', title:'Back', text:'Click <b>BACK</b> to finish the tour.', click:true },
+];
+
+function tut2Active() { return document.querySelector('.screen.active')?.id || ''; }
+
+function startTutorial(force) {
+  if (!force && safeLocalGet(TUT_KEY)) return;
+  if (T2.on) return;
+  T2.on = true; T2.idx = 0; T2.phase = 'train'; T2.v = {};
+  T2.steps = t2Steps();
+  T2.snap = { settings: Object.assign({}, settings), mode: game.mode, opponent: game.opponent, sel: _selectedBot, ball: DEV_CFG.ballBaseSpeed, loadout: game._loadoutConfirmed };
+  settings.physics = true; settings.arena = 'classic'; settings.customLoadout = false; settings.bigBall = false;
+  settings.ballSpeed = 'normal'; settings.puVariant = 'random'; settings.infiniteStamina = false; settings.infinitePowerups = false;
+  DEV_CFG.ballBaseSpeed = 3.8;
+  game.mode = 'classic'; game.opponent = 'easy';
+  game._tutorial = true; game._tmtGame = false;
+  startGame();
+  game.p2.name = 'TRAINER';
+  game.draftTimer = 1e9;
+  game._dashes = 0;
+  clearInterval(T2.timer); T2.timer = setInterval(t2Tick, 60);
+  t2Show();
+}
+
+function tutDummyAI(dt) {
+  const b = game.balls[0], p2 = game.p2;
+  if (!b) { p2.dy = 0; return; }
+  const tgt = b.vx > 0 ? b.y : CY;
+  const spd = 5.2 * (b.vx > 0 ? 1 : 0.5);
+  p2.dy = Math.max(-spd, Math.min(spd, (tgt - p2.y) * 0.25));
+}
+function tutOnGoal(side) {
+  const b = makeBall(1);
+  b.vx = -Math.abs(b.vx); // serve toward the player
+  game.balls = [b];
+  game.rallyCount = 0;
+  game.p1.chargeLevel = 0; game.p1.charging = false;
+  spawnParticles(CX, CY, '#ffffff', 12, false);
+}
+
+function t2Tick() {
+  if (!T2.on) return;
+  if (T2.phase !== 'train') return;
+  const st = T2.steps[T2.idx]; if (!st) return;
+  const ball = game.balls[0];
+  // hit / spin tracking via last-hitter changes
+  if (ball) {
+    if (ball._lastHitter === game.p1 && T2.v.prevHitter !== game.p1) {
+      T2.v.hits = (T2.v.hits || 0) + 1;
+      if (Math.abs(ball.spin) > 0.6 && Math.abs(game.p1.dy) > 0.5) T2.v.spins = (T2.v.spins || 0) + 1;
+    }
+    T2.v.prevHitter = ball._lastHitter;
+  }
+  // keep the trainer court safe: top up stamina in ability steps
+  if (st.title.startsWith('4') || st.title.startsWith('5') || st.title.startsWith('7')) { if (game.p1.stamina < 40) game.p1.stamina = 40; }
+  if (!st.info && st.tick) {
+    const val = Math.min(st.goal, st.tick());
+    document.getElementById('tut2-bar').style.display = 'block';
+    document.getElementById('tut2-bar-fill').style.width = (val / st.goal * 100) + '%';
+    document.getElementById('tut2-prog').textContent = `${Math.floor(val)} / ${st.goal} ${st.unit || ''}`;
+    if (val >= st.goal && !T2.v.advancing) { T2.v.advancing = true; document.getElementById('tut2-title').textContent = '✅ ' + st.title; setTimeout(() => { T2.v.advancing = false; t2Advance(); }, 700); }
+  }
+  t2Place();
+}
+function t2Advance() {
+  if (!T2.on || T2.phase !== 'train') return;
+  T2.idx++;
+  if (T2.idx >= T2.steps.length) { t2StartTour(); return; }
+  t2Show();
+}
+function t2Show() {
+  const st = T2.steps[T2.idx];
+  T2.v.prevHitter = undefined;
+  if (st.init) st.init();
+  document.getElementById('tut2-step').textContent = `TRAINING · STEP ${T2.idx + 1} / ${T2.steps.length}`;
+  document.getElementById('tut2-title').textContent = st.title;
+  document.getElementById('tut2-text').innerHTML = st.text();
+  document.getElementById('tut2-bar').style.display = st.info ? 'none' : 'block';
+  document.getElementById('tut2-bar-fill').style.width = '0';
+  document.getElementById('tut2-prog').textContent = '';
+  const nx = document.getElementById('tut2-next'); nx.style.display = st.info ? '' : 'none'; nx.textContent = st.nextLabel || 'NEXT →';
+  document.getElementById('tut2-skipstep').style.display = st.info ? 'none' : '';
+  document.getElementById('tut2-box').style.display = 'block';
+  t2Place();
+}
+function tut2Next() {
+  if (T2.phase === 'train') { t2Advance(); return; }
+  // tour info step
+  T2.idx++; t2TourShow();
+}
+function tut2SkipStep() { if (T2.phase === 'train') { T2.v.advancing = false; t2Advance(); } }
+
+/* Place the box away from the ball: top or bottom strip of the court */
+function t2Place() {
+  const box = document.getElementById('tut2-box');
+  const sc = (document.getElementById('scale-wrapper').getBoundingClientRect().width / 920) || 1;
+  box.style.transform = `scale(${sc})`;
+  const bw = box.offsetWidth * sc, bh = box.offsetHeight * sc;
+  if (T2.phase === 'train') {
+    const cr = document.getElementById('game-canvas').getBoundingClientRect();
+    const ball = game.balls[0];
+    const want = (ball && ball.y < H * 0.5) ? 'bottom' : 'top';
+    const now = Date.now();
+    if (want !== T2.side && now - T2.sideT > 900) { T2.side = want; T2.sideT = now; }
+    // sit in the court centre-left/right opposite the ball horizontally to leave the paddles clear
+    const left = cr.left + (cr.width - bw) / 2;
+    const top = T2.side === 'top' ? cr.top + 70 * sc : cr.bottom - bh - 8 * sc; // top slot sits below the score
+    box.style.left = left + 'px'; box.style.top = top + 'px';
+    box.style.opacity = '0.93';
+  } else {
+    // tour: put the box near the target but not on it
+    const el = T2.ringSel ? document.querySelector(T2.ringSel) : null;
+    const wr = document.getElementById('scale-wrapper').getBoundingClientRect();
+    let left = wr.left + (wr.width - bw) / 2, top = wr.bottom - bh - 6 * sc;
+    if (el && el.offsetParent !== null) {
+      const r = el.getBoundingClientRect();
+      const above = r.top - bh - 14 * sc;
+      top = above > wr.top + 4 ? above : Math.min(wr.bottom - bh - 4, r.bottom + 14 * sc);
+    }
+    box.style.left = left + 'px'; box.style.top = top + 'px'; box.style.opacity = '1';
+  }
+}
+
+/* ── Menu tour ── */
+function t2StartTour() {
+  T2.phase = 'tour'; T2.idx = 0;
+  T2.v.advancing = false;
+  // leave the training arena and restore the player's own setup
+  t2Restore(); stopGame(); nav('menu');
+  document.getElementById('tut2-bar').style.display = 'none';
+  document.getElementById('tut2-prog').textContent = '';
+  document.getElementById('tut2-skipstep').style.display = 'none';
+  if (!T2.clickHandler) { T2.clickHandler = e => t2OnClick(e); document.addEventListener('click', T2.clickHandler, true); }
+  clearInterval(T2.timer); T2.timer = setInterval(t2TourTick, 150);
+  t2TourShow();
+}
+function t2TourShow() {
+  if (T2.idx >= TOUR.length) { t2Finish(); return; }
+  const st = TOUR[T2.idx];
+  T2.ringSel = st.sel;
+  document.getElementById('tut2-step').textContent = `MENU TOUR · ${T2.idx + 1} / ${TOUR.length}`;
+  document.getElementById('tut2-title').textContent = st.title;
+  document.getElementById('tut2-text').innerHTML = st.text;
+  const nx = document.getElementById('tut2-next'); nx.style.display = st.info ? '' : 'none'; nx.textContent = 'NEXT →';
+  document.getElementById('tut2-box').style.display = 'block';
+  t2TourTick();
+}
+function t2TourTick() {
+  if (!T2.on || T2.phase !== 'tour') return;
+  const st = TOUR[T2.idx]; if (!st) return;
+  const ring = document.getElementById('tut2-ring'), box = document.getElementById('tut2-box');
+  const el = document.querySelector(st.sel);
+  const visible = el && el.offsetParent !== null && tut2Active() === 'screen-' + st.screen;
+  if (!visible) {
+    ring.style.display = 'none';
+    // wrong screen: tell the player how to get there
+    document.getElementById('tut2-text').innerHTML = `Go back to the <b>${st.screen.toUpperCase()}</b> screen to continue this step (or press EXIT).`;
+    t2Place(); return;
+  }
+  document.getElementById('tut2-text').innerHTML = st.text;
+  const r = el.getBoundingClientRect();
+  ring.style.display = 'block';
+  ring.style.left = (r.left - 5) + 'px'; ring.style.top = (r.top - 5) + 'px';
+  ring.style.width = (r.width + 10) + 'px'; ring.style.height = (r.height + 10) + 'px';
+  t2Place();
+}
+function t2OnClick(e) {
+  if (!T2.on || T2.phase !== 'tour') return;
+  const st = TOUR[T2.idx]; if (!st || !st.click) return;
+  const el = document.querySelector(st.sel);
+  if (el && el.contains(e.target)) { setTimeout(() => { T2.idx++; t2TourShow(); }, 120); }
+}
+function t2Finish() {
+  const s = loadStats();
+  let reward = 0;
+  if (!s.tutRewarded) { s.tutRewarded = true; s.coins = (s.coins || 0) + 100; reward = 100; saveStats(s); }
+  safeLocalSet(TUT_KEY, '1');
+  tut2Exit(false);
+  econToast(`🎓 <b>TUTORIAL COMPLETE!</b>${reward ? '<br><span style="color:#ffe066">+100 🪙 reward</span>' : ''}<br><span style="font-size:10px;color:#aaa">Replay it any time from the menu.</span>`, 4200);
+  nav('menu');
+}
+function t2Restore() {
+  if (!T2.snap) return;
+  Object.assign(settings, T2.snap.settings);
+  game.mode = T2.snap.mode; game.opponent = T2.snap.opponent; _selectedBot = T2.snap.sel;
+  DEV_CFG.ballBaseSpeed = T2.snap.ball;
+  game._tutorial = false; game._activeBot = null;
+  BALL_R = settings.bigBall ? 14 : 8;
+  T2.snap = null;
+}
+function tut2Exit(markDone) {
+  if (!T2.on) return;
+  T2.on = false;
+  clearInterval(T2.timer); T2.timer = null;
+  if (T2.clickHandler) { document.removeEventListener('click', T2.clickHandler, true); T2.clickHandler = null; }
+  t2Restore();
+  stopGame();
+  document.getElementById('tut2-box').style.display = 'none';
+  document.getElementById('tut2-ring').style.display = 'none';
+  document.getElementById('pause-overlay').classList.remove('visible');
+  if (markDone) { safeLocalSet(TUT_KEY, '1'); nav('menu'); }
 }
 </script>
 
