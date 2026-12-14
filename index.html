@@ -14,8 +14,8 @@ body{background:radial-gradient(ellipse at center,#12122a 0%,#05050f 70%);color:
 .screen{display:none;width:900px;min-height:580px;position:relative;flex-direction:column;align-items:center;justify-content:center}
 .screen.active{display:flex}
 /* Stats screen: scrollable, not centered */
-body.stats-active{align-items:flex-start}
-#screen-stats.active{justify-content:flex-start;padding:28px 36px 60px;overflow-y:visible;min-height:auto}
+#screen-stats.active{justify-content:flex-start;padding:28px 36px 40px;overflow-y:auto;max-height:600px;min-height:580px}
+#screen-howto.active,#screen-accounts.active,#screen-tournament.active{justify-content:flex-start;overflow-y:auto;max-height:600px}
 
 /* ── MENU ── */
 #screen-menu{overflow:hidden}
@@ -41,7 +41,7 @@ body.stats-active{align-items:flex-start}
 /* ── MODE ── */
 #screen-mode{padding:40px 28px 14px;gap:8px;overflow-y:auto;max-height:580px}
 .mode-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;width:100%}
-.mode-card{background:#ffffff07;border:1.5px solid #ffffff15;border-radius:6px;padding:16px 13px;cursor:pointer;transition:all .15s;display:flex;flex-direction:column;gap:5px}
+.mode-card{background:#ffffff07;border:1.5px solid #ffffff15;border-radius:6px;padding:11px 13px;cursor:pointer;transition:all .15s;display:flex;flex-direction:column;gap:4px}
 .mode-card:hover{background:#ffffff10;border-color:#ffffff30;transform:translateY(-2px)}
 .mode-card.selected{background:#00ffff0d;border-color:#00ffff77;box-shadow:0 0 18px #00ffff1a}
 .mode-icon{font-size:26px}
@@ -268,7 +268,7 @@ body.stats-active{align-items:flex-start}
 #screen-tutorial{position:relative;padding:0}
 #tut-canvas{display:block;border:2px solid #ffffff28;border-radius:2px;box-shadow:0 0 0 1px #ffffff08,0 0 30px #00ffff18}
 #tut-overlay{position:absolute;top:0;left:0;width:900px;height:580px;pointer-events:none;z-index:5}
-#tut-box{position:absolute;background:#050508cc;border:1.5px solid #00ffff44;border-radius:8px;padding:12px 18px;max-width:500px;width:90%;backdrop-filter:blur(12px);pointer-events:all;box-shadow:0 0 30px #00ffff18}
+#tut-box{position:absolute;z-index:7;background:#050508ee;border:1.5px solid #00ffff44;border-radius:8px;padding:12px 18px;max-width:500px;width:90%;backdrop-filter:blur(12px);pointer-events:all;box-shadow:0 0 30px #00ffff18}
 #tut-box h3{font-size:14px;font-weight:800;letter-spacing:3px;color:#00ffff;margin-bottom:8px;text-transform:uppercase}
 #tut-box p{font-size:12px;color:#bbb;line-height:1.6;margin-bottom:12px}
 #tut-box .tut-hint{font-size:11px;color:#ff9600;letter-spacing:1px;margin-bottom:10px;min-height:16px}
@@ -276,9 +276,9 @@ body.stats-active{align-items:flex-start}
 .tut-btn:hover{background:#00ffff33}
 .tut-btn-skip{border-color:#ffffff22;background:transparent;color:#555}
 .tut-btn-skip:hover{color:#aaa;border-color:#ffffff44}
-#tut-step-counter{font-size:9px;letter-spacing:2px;color:#444;margin-bottom:8px}
+#tut-step-counter{font-size:9px;letter-spacing:2px;color:#888;margin-bottom:8px}
 #tut-arrow{position:absolute;pointer-events:none;transition:all .3s;z-index:6}
-.tut-spotlight{position:absolute;border-radius:50%;box-shadow:0 0 0 2000px rgba(0,0,0,0.65);pointer-events:none;transition:all .4s;z-index:4}
+.tut-spotlight{position:absolute;border-radius:50%;box-shadow:0 0 0 2000px rgba(0,0,0,0.4);pointer-events:none;transition:all .4s;z-index:4}
 
 /* ── GAME OVER ── */
 #screen-gameover{gap:15px;text-align:center}
@@ -457,8 +457,10 @@ body.stats-active{align-items:flex-start}
     <button class="opp-btn" data-opp="2p" onclick="selectOpp('2p')">LOCAL 2P</button>
   </div>
   <div id="mode-bot-grid" style="display:grid;grid-template-columns:repeat(6,1fr);gap:8px;width:100%;margin-top:4px"></div>
-  <button class="start-btn" onclick="startGame()">START GAME</button>
-  <button class="start-btn" id="daily-challenge-btn" onclick="startDailyChallenge()" style="margin-top:6px;background:linear-gradient(135deg,#ff960015,#ff960030);border:1.5px solid #ff960066;color:#ff9600;font-size:11px;letter-spacing:2px">📅 DAILY CHALLENGE</button>
+  <div style="display:flex;gap:10px;align-items:center;justify-content:center;flex-shrink:0">
+    <button class="start-btn" style="padding:12px 44px" onclick="startGame()">START GAME</button>
+    <button class="start-btn" id="daily-challenge-btn" onclick="startDailyChallenge()" style="padding:14px 22px;background:linear-gradient(135deg,#ff960015,#ff960030);border:1.5px solid #ff960066;color:#ff9600;font-size:11px;letter-spacing:2px;box-shadow:none">📅 DAILY CHALLENGE</button>
+  </div>
 </div>
 
 <!-- SETTINGS -->
@@ -749,7 +751,7 @@ body.stats-active{align-items:flex-start}
 <div id="screen-loadout" class="screen">
   <button class="back-btn" onclick="nav('mode')">← BACK</button>
   <div class="screen-title" style="font-size:20px;margin-bottom:2px">CUSTOM LOADOUT</div>
-  <div style="font-size:10px;color:#ff8844;letter-spacing:1px">⚡ Achievements disabled — click a card to cycle stacks (0 = off)</div>
+  <div style="font-size:10px;color:#ff8844;letter-spacing:1px">⚡ Achievements disabled — use + / − to set stacks (0 = off)</div>
   <div class="loadout-cols">
     <div>
       <div class="loadout-col-hdr p1c">PLAYER 1</div>
@@ -3077,7 +3079,7 @@ function showDraftOverlay() {
   // Reset reroll buttons
   ['p1','p2'].forEach(p => {
     const btn = document.getElementById(`reroll-${p}`);
-    if (btn) { btn.disabled = false; btn.textContent = '🔄 Reroll (1 left)'; }
+    if (btn) { btn.disabled = false; btn.style.opacity = ''; btn.textContent = '🔄 Reroll (1 left)'; }
   });
   // Only show P2 reroll in 2p mode
   const r2 = document.getElementById('reroll-p2');
@@ -4222,7 +4224,10 @@ function pauseGame() {
   if (!game.running || game.countdown || game.draftActive) return;
   game.paused = !game.paused;
   document.getElementById('pause-overlay').classList.toggle('visible', game.paused);
-  if (!game.paused) { game.lastTime = performance.now(); gameLoop(performance.now()); }
+  if (!game.paused) {
+    if (game.animId) cancelAnimationFrame(game.animId);
+    game.lastTime = performance.now(); gameLoop(performance.now());
+  }
 }
 function resumeGame() { if (game.paused) pauseGame(); }
 
@@ -5159,10 +5164,16 @@ document.addEventListener('touchstart', _unlockAudio, { once: true });
     arrowUp.classList.remove('active');
     arrowDn.classList.remove('active');
   }
+  let p1LastTap = 0;
   slideZone.addEventListener('touchstart', e => {
     e.preventDefault();
     p1TouchId = e.changedTouches[0].identifier;
     p1Update(e.changedTouches[0]);
+    const now = Date.now();
+    if (now - p1LastTap < 250 && settings.physics && game.running && !game.paused && !game.draftActive) {
+      executeDash(game.p1, game.keys[controls.p1Up] ? -1 : 1);
+    }
+    p1LastTap = now;
   }, { passive: false });
   slideZone.addEventListener('touchmove', e => {
     e.preventDefault();
@@ -5173,7 +5184,11 @@ document.addEventListener('touchstart', _unlockAudio, { once: true });
 
   // ── Charge button ──────────────────────────────────────────
   chargeBtn.addEventListener('touchstart', e => { e.preventDefault(); game.keys[controls.p1Charge] = true;  chargeBtn.classList.add('pressed'); },    { passive: false });
-  chargeBtn.addEventListener('touchend',   e => { e.preventDefault(); game.keys[controls.p1Charge] = false; chargeBtn.classList.remove('pressed'); }, { passive: false });
+  chargeBtn.addEventListener('touchend',   e => {
+    e.preventDefault();
+    game.keys[controls.p1Charge] = false; chargeBtn.classList.remove('pressed');
+    if (game.running && !game.paused) tryChargeRelease(game.p1);
+  }, { passive: false });
   chargeBtn.addEventListener('touchcancel',e => { game.keys[controls.p1Charge] = false; chargeBtn.classList.remove('pressed'); }, { passive: false });
 
   // ── P2 slide zone (2P mode) ────────────────────────────────
@@ -5350,6 +5365,8 @@ function tutNext() {
     btn.style.animation = 'none'; btn.style.borderColor = '#ff4444';
     setTimeout(() => { btn.style.borderColor = ''; }, 600);
     document.getElementById('tut-hint').textContent = '⚠️ Complete the challenge first!';
+    const _stp = tutState.step;
+    setTimeout(() => { if (tutState.step === _stp && !tutState.actionDone) document.getElementById('tut-hint').textContent = step.hint || ''; }, 1800);
     return;
   }
   tutState.step++;
@@ -5452,11 +5469,11 @@ function tutLoop(ts) {
   if (!tutState._lastW) tutState._lastW = 0;
   if (!tutState._lastS) tutState._lastS = 0;
   if (tutState.keys[controls.p1Up] && !tutState._prevW) {
-    if (ts - tutState._lastW < 300 && step.action === 'dash') tutState.actionDone = true;
+    if (ts - tutState._lastW < 300 && step.action === 'dash') { tutState.actionDone = true; tutState.p1Y -= TPAD_H * 1.5; }
     tutState._lastW = ts;
   }
   if (tutState.keys[controls.p1Down] && !tutState._prevS) {
-    if (ts - tutState._lastS < 300 && step.action === 'dash') tutState.actionDone = true;
+    if (ts - tutState._lastS < 300 && step.action === 'dash') { tutState.actionDone = true; tutState.p1Y += TPAD_H * 1.5; }
     tutState._lastS = ts;
   }
   tutState._prevW = tutState.keys[controls.p1Up];
@@ -5682,6 +5699,7 @@ let _selectedBot = null; // set when user opens mode screen or picks a bot
 function renderBotRoster() {
   const grid = document.getElementById('tmt-bot-grid');
   if (!grid) return;
+  if (!_selectedBot) _selectedBot = BOTS[0];
   grid.innerHTML = BOTS.map(b => `
     <div class="bot-card ${b.id === _selectedBot.id ? 'bot-selected' : ''}" onclick="selectBot('${b.id}')">
       <div style="font-size:28px">${b.emoji}</div>
@@ -5711,8 +5729,8 @@ function showBotSpeech(text) {
   if (!el) {
     el = document.createElement('div');
     el.id = 'bot-speech-bubble';
-    el.style.cssText = 'position:fixed;top:60px;right:20px;background:#1a1a2e;border:1.5px solid #00ffff44;border-radius:10px;padding:10px 16px;font-size:12px;color:#ccc;max-width:200px;z-index:1000;pointer-events:none;transition:opacity .3s;line-height:1.5;font-style:italic';
-    document.body.appendChild(el);
+    el.style.cssText = 'position:absolute;top:56px;right:16px;background:#1a1a2eee;border:1.5px solid #00ffff44;border-radius:10px;padding:10px 16px;font-size:12px;color:#ccc;max-width:200px;z-index:1000;pointer-events:none;transition:opacity .3s;line-height:1.5;font-style:italic';
+    (document.getElementById('app') || document.body).appendChild(el);
   }
   el.textContent = '"' + text + '"';
   el.style.opacity = '1';
@@ -5739,6 +5757,7 @@ function selectTmtOpp(o) {
 function startTournament() {
   tmt.p1Wins = 0; tmt.p2Wins = 0; tmt.gamesPlayed = 0; tmt.active = true;
   if (tmt.opp !== '2p') {
+    if (!_selectedBot) _selectedBot = BOTS[0];
     tmt.bot = _selectedBot;
     game.opponent = tmt.bot.id;
   } else {
