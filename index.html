@@ -222,6 +222,8 @@ body{background:radial-gradient(ellipse at center,#12122a 0%,#05050f 70%);color:
 #game-canvas{display:block;border:2px solid #ffffff28;border-radius:2px;box-shadow:0 0 0 1px #ffffff08,0 0 30px #00ffff18,0 0 80px #00000099,0 0 160px #00000055}
 #pause-overlay{display:none;position:absolute;top:0;left:0;width:900px;height:580px;background:#08080fdd;backdrop-filter:blur(6px);flex-direction:column;align-items:center;justify-content:center;gap:13px;z-index:10}
 #pause-overlay.visible{display:flex}
+#leave-overlay{display:none;position:absolute;top:0;left:0;width:900px;height:580px;background:#08080fcc;flex-direction:column;align-items:center;justify-content:center;gap:12px;z-index:11}
+#leave-overlay.visible{display:flex}
 #pause-overlay h2{font-size:34px;font-weight:900;letter-spacing:8px;color:#00ffff;text-shadow:0 0 25px #00ffff88;margin-bottom:8px}
 .pause-btn{width:200px;padding:12px 0;border-radius:3px;font-size:12px;font-weight:700;letter-spacing:3px;text-transform:uppercase;cursor:pointer;transition:all .15s}
 #countdown-overlay{display:none;position:absolute;top:0;left:0;width:900px;height:580px;align-items:center;justify-content:center;z-index:9;pointer-events:none}
@@ -441,7 +443,7 @@ body{background:radial-gradient(ellipse at center,#12122a 0%,#05050f 70%);color:
     <span id="acc-indicator-name"></span>
     <button class="acc-switch-btn" onclick="nav('accounts')">ACCOUNTS</button>
   </div>
-  <img id="menu-mascot" src="assets/mascot_neutral.png" alt="" onclick="mascotPoke()" onerror="this.style.display='none'">
+  <img id="menu-mascot" src="assets/mascot_neutral.png" alt="Ping" onclick="mascotPoke()" onerror="this.style.display='none'">
   <div id="menu-coins" onclick="nav('shop')" title="Open the shop">🪙 <span id="menu-coins-n">0</span></div>
   <div id="random-reveal">
     <div class="rr-title">🎲 RANDOM MATCH</div>
@@ -504,7 +506,7 @@ body{background:radial-gradient(ellipse at center,#12122a 0%,#05050f 70%);color:
     <div class="mode-card" data-mode="multiball" onclick="selectMode('multiball')">
       <div class="mode-icon">🔴</div>
       <div class="mode-name">Multiball</div>
-      <div class="mode-desc">Every ball scores. First to 50. New ball every 5s. Reset only when all balls are gone.</div>
+      <div class="mode-desc">Every ball scores. First to 30. New ball every 5s. Reset only when all balls are gone.</div>
     </div>
     <div class="mode-card" data-mode="powerup" onclick="selectMode('powerup')">
       <div class="mode-icon">✨</div>
@@ -540,7 +542,7 @@ body{background:radial-gradient(ellipse at center,#12122a 0%,#05050f 70%);color:
       <div class="toggle" id="tog-physics" onclick="toggleSetting('physics')"></div>
     </div>
     <div class="setting-row">
-      <div><div class="setting-label">Win Score (Classic)</div><div class="setting-desc">Points to win. Multiball is always first to 50.</div></div>
+      <div><div class="setting-label">Win Score (Classic)</div><div class="setting-desc">Points to win. Multiball is always first to 30.</div></div>
       <div class="score-selector">
         <div class="score-opt" data-score="5" onclick="selectScore(5)">5</div>
         <div class="score-opt selected" data-score="11" onclick="selectScore(11)">11</div>
@@ -733,7 +735,7 @@ body{background:radial-gradient(ellipse at center,#12122a 0%,#05050f 70%);color:
     <div class="phys-item"><strong style="color:#ddd">Deep Freeze:</strong> Has a chance to freeze the opponent on each hit. Stacks increase duration and frequency.</div>
     <div class="phys-item"><strong style="color:#ddd">Supernova / Turbo:</strong> See controls above. Both are draftable abilities.</div>
   </div>
-  <div style="color:#555;font-size:11px;letter-spacing:1px">ESC = pause | P1 Draft picks: 1/2/3 | P2 Draft picks: 7/8/9 | Multiball: first to 50</div>
+  <div style="color:#555;font-size:11px;letter-spacing:1px">ESC = pause | P1 Draft picks: 1/2/3 | P2 Draft picks: 7/8/9 | Multiball: first to 30</div>
 </div>
 
 <!-- STATS & ACHIEVEMENTS -->
@@ -838,6 +840,12 @@ body{background:radial-gradient(ellipse at center,#12122a 0%,#05050f 70%);color:
     <button class="pause-btn mbp" onclick="resumeGame()">RESUME</button>
     <button class="pause-btn mbs" onclick="restartGame()">RESTART</button>
     <button class="pause-btn mbs" onclick="quitGame()">QUIT</button>
+  </div>
+  <div id="leave-overlay">
+    <h2 style="font-size:28px;font-weight:900;letter-spacing:6px;color:#ff9600;margin-bottom:4px">LEAVE MATCH?</h2>
+    <div id="leave-sub" style="font-size:12px;color:#aaa;letter-spacing:1px;margin-bottom:10px;text-align:center;max-width:380px"></div>
+    <button class="pause-btn mbp" onclick="toggleLeavePrompt(false)">STAY IN MATCH</button>
+    <button class="pause-btn mbs" onclick="confirmLeaveMatch()">LEAVE</button>
   </div>
   <div id="countdown-overlay"><div id="countdown-text">3</div></div>
   <div id="draft-overlay">
@@ -2372,10 +2380,13 @@ function startRandomGame() {
   const pick = a => a[Math.floor(Math.random() * a.length)];
   if (!_randSnap) _randSnap = { s: { arena: settings.arena, theme: settings.theme, puVariant: settings.puVariant, winScore: settings.winScore }, mode: game.mode };
   if (game.opponent !== '2p' && !_selectedBot) { _selectedBot = BOTS[0]; game.opponent = BOTS[0].id; }
-  const mode  = pick(Object.keys(MODE_NAMES));
-  const arena = pick(getOwnedArenas());
-  const theme = pick(['space','neon','retro','dark']);
-  const score = pick([5, 11, 21]);
+  // Always differ from the previous random roll
+  const pickNot = (arr, last) => { const o = arr.filter(x => x !== last); return pick(o.length ? o : arr); };
+  const mode  = pickNot(Object.keys(MODE_NAMES), startRandomGame._last && startRandomGame._last.mode);
+  const arena = pickNot(getOwnedArenas(), startRandomGame._last && startRandomGame._last.arena);
+  const theme = pickNot(['space','neon','retro','dark'], startRandomGame._last && startRandomGame._last.theme);
+  const score = 3 + Math.floor(Math.random() * 9); // 3–11 points to win
+  startRandomGame._last = { mode, arena, theme };
   game.mode = mode; settings.arena = arena; settings.theme = theme; settings.winScore = score;
   settings.puVariant = (mode === 'powerup' && typeof draftUnlocked === 'function' && draftUnlocked()) ? pick(['draft','random']) : 'random';
   const bot = game.opponent === '2p' ? 'LOCAL 2P' : (_selectedBot ? _selectedBot.name.toUpperCase() : game.opponent.toUpperCase());
@@ -2388,11 +2399,11 @@ function startRandomGame() {
   const steps = [
     () => set('rr-mode', modeLabel),
     () => set('rr-map', 'MAP: ' + getArenaName(arena)),
-    () => set('rr-rules', (mode === 'classic' ? 'FIRST TO ' + score + '  ·  ' : '') + theme.toUpperCase() + ' THEME'),
+    () => set('rr-rules', ((mode === 'classic' || mode === 'powerup') ? 'FIRST TO ' + score + '  ·  ' : mode === 'multiball' ? 'FIRST TO 30  ·  ' : '') + theme.toUpperCase() + ' THEME'),
     () => set('rr-bot', 'OPPONENT: ' + bot),
   ];
-  steps.forEach((fn, i) => setTimeout(fn, 250 + i * 380));
-  setTimeout(() => { rr.classList.remove('show'); _randBusy = false; startGame(); }, 250 + steps.length * 380 + 350);
+  steps.forEach((fn, i) => setTimeout(fn, 250 + i * 750));
+  setTimeout(() => { rr.classList.remove('show'); _randBusy = false; startGame(); }, 4200); // names stay readable for ~4s
 }
 
 /* ════════════════════════════════════════════════════════════
@@ -4132,7 +4143,7 @@ function handleScore(side) {
 
 function checkWin() {
   let winner = null;
-  const mbWin = game.mode === 'multiball' ? 50 : settings.winScore;
+  const mbWin = game.mode === 'multiball' ? 30 : settings.winScore;
   if (game.mode === 'classic' || game.mode === 'powerup' || game.mode === 'multiball') {
     if (game.p1.score >= mbWin) winner = 'p1';
     if (game.p2.score >= mbWin) winner = 'p2';
@@ -4504,6 +4515,15 @@ function resumeGame() { if (game.paused) pauseGame(); }
 /* ════════════════════════════════════════════════════════════
    KEYBOARD
 ════════════════════════════════════════════════════════════ */
+// Online matches can't pause: Esc opens a "leave match?" prompt while play continues underneath
+function toggleLeavePrompt(force) {
+  const el = document.getElementById('leave-overlay'); if (!el) return;
+  const show = force === undefined ? !el.classList.contains('visible') : force;
+  el.classList.toggle('visible', show);
+  const sub = document.getElementById('leave-sub');
+  if (sub) sub.textContent = game._ranked ? 'The match keeps running. Leaving now counts as a LOSS in ranked.' : 'The match keeps running. Leaving gives your opponent the win.';
+}
+function confirmLeaveMatch() { toggleLeavePrompt(false); quitGame(); }
 // Online guests don't simulate: their dash / charge-release are sent to the host instead
 function doDash(player, dir) {
   if (game._onlineGuest) { if (typeof onlSend === 'function') onlSend({ t:'ev', k:'dash', dir }); return; }
@@ -4518,7 +4538,9 @@ document.addEventListener('keydown', e => {
   const tag = document.activeElement?.tagName;
   if (tag === 'INPUT' || tag === 'TEXTAREA') return;
   game.keys[e.code] = true;
-  if (e.code === 'Escape' && document.getElementById('screen-game').classList.contains('active')) pauseGame();
+  if (e.code === 'Escape' && document.getElementById('screen-game').classList.contains('active')) {
+    if (game._onlineHost || game._onlineGuest) toggleLeavePrompt(); else pauseGame();
+  }
   if (Object.values(controls).includes(e.code)) e.preventDefault();
   // Draft picks
   if (game.draftActive) {
@@ -4562,9 +4584,13 @@ document.addEventListener('keydown', e => {
     }
   }
 });
-document.addEventListener('visibilitychange', () => {
-  if (document.hidden && game.running && !game.paused) pauseGame();
-});
+// Alt-tab / tab switch: bot games auto-pause (never quit); online matches simply keep running
+function autoPause() {
+  if (game._onlineHost || game._onlineGuest) return;
+  if (game.running && !game.paused && !game.countdown && !game.draftActive) pauseGame();
+}
+document.addEventListener('visibilitychange', () => { if (document.hidden) autoPause(); });
+window.addEventListener('blur', autoPause);
 document.addEventListener('keyup', e => {
   const tag = document.activeElement?.tagName;
   if (tag === 'INPUT' || tag === 'TEXTAREA') { game.keys[e.code] = false; return; }
@@ -6615,13 +6641,13 @@ function renderQuests() {
 }
 
 /* ── Story mode shell ── (STORY.chapters is empty until the story is written) */
-const STORY = { title:'The Little Ball', chapters:[] };
+const STORY = { title:'Ping\'s Big Adventure', chapters:[] };
 function renderStory() {
   const b = document.getElementById('story-body');
   if (!STORY.chapters.length) {
     b.innerHTML = `<div style="text-align:center;color:#aab;line-height:1.8;max-width:520px;margin:0 auto">
       <div style="font-size:18px;font-weight:800;letter-spacing:3px;color:#00ffff;margin-bottom:6px">${STORY.title.toUpperCase()}</div>
-      <div style="font-size:12px">Our little ball is about to leave the court and see the world…<br>The first chapter is still being written.</div>
+      <div style="font-size:12px">Ping is about to leave the court and see the world…<br>The first chapter is still being written.</div>
       <div style="margin-top:16px;padding:10px 18px;border:1px dashed #ffffff33;border-radius:8px;color:#667;font-size:11px;letter-spacing:2px">CHAPTER 1 · COMING SOON</div></div>`;
     return;
   }
@@ -6783,7 +6809,7 @@ function onlRestore() {
   if (ONL.snap) { Object.assign(settings, ONL.snap.s); game.mode = ONL.snap.mode; game.opponent = ONL.snap.opp; _selectedBot = ONL.snap.sel; BALL_R = settings.bigBall ? 14 : 8; ONL.snap = null; }
   game._onlineHost = false; game._onlineGuest = false; game._ranked = false; game._rankedBot = false;
 }
-function onlTimersOff() { clearInterval(ONL.stTimer); clearInterval(ONL.hbTimer); clearInterval(ONL.wdTimer); clearInterval(ONL.joinTimer); ONL.stTimer = ONL.hbTimer = ONL.wdTimer = ONL.joinTimer = null; }
+function onlTimersOff() { if (ONL.worker) { ONL.worker.terminate(); ONL.worker = null; } clearInterval(ONL.stTimer); clearInterval(ONL.hbTimer); clearInterval(ONL.wdTimer); clearInterval(ONL.joinTimer); ONL.stTimer = ONL.hbTimer = ONL.wdTimer = ONL.joinTimer = null; }
 
 function onlLeave(keepUI) {
   const wasMatch = ONL.active && !ONL.finished;
@@ -6818,8 +6844,34 @@ function onlStartMatch() {
   ONL.finished = false; ONL.active = true; ONL.lastRx = Date.now(); ONL.seq = 0;
   startGame();
   game.p1.name = onlName().toUpperCase(); game.p2.name = ONL.peer.name.toUpperCase();
-  clearInterval(ONL.stTimer); ONL.stTimer = setInterval(onlHostBroadcast, 33);
-  clearInterval(ONL.wdTimer); ONL.wdTimer = setInterval(() => { if (ONL.active && !ONL.finished && Date.now() - ONL.lastRx > 9000) onlPeerLeft(); }, 1000);
+  onlWorkerOn();
+}
+/* A Web Worker drives online timing so a match keeps running when the tab is hidden
+   (browsers throttle normal timers and stop requestAnimationFrame in background tabs). */
+function onlWorkerOn() {
+  if (ONL.worker) return;
+  try {
+    ONL.worker = new Worker(URL.createObjectURL(new Blob(['setInterval(function(){postMessage(0)},16)'], { type: 'text/javascript' })));
+    ONL.worker.onmessage = onlTick;
+  } catch(e) { ONL.worker = null; ONL.stTimer = setInterval(onlTick, 16); }
+}
+function onlTick() {
+  if (!ONL.active) return;
+  const now = Date.now();
+  if (ONL.role === 'host' && game._onlineHost) {
+    // tab hidden → rAF is paused, so advance the simulation from here
+    if (document.hidden && game.running && !game.paused && !game.countdown && game.balls) {
+      const t = performance.now();
+      let dt = Math.min(3, (t - (game.lastTime || t)) / (1000 / 60)); game.lastTime = t;
+      if (game.hitStopFrames > 0) game.hitStopFrames--;
+      else { if (game.slowMo > 0) { game.slowMo -= dt; dt *= 0.15; } update(dt); }
+    }
+    if (!ONL.finished && now - (ONL._lastSt || 0) >= 33) { ONL._lastSt = now; onlHostBroadcast(); }
+  } else if (game._onlineGuest && game.keys && now - (ONL._lastHb || 0) >= 40) {
+    ONL._lastHb = now;
+    onlSend({ t: 'in', u: game.keys[controls.p1Up] ? 1 : 0, d: game.keys[controls.p1Down] ? 1 : 0, c: game.keys[controls.p1Charge] ? 1 : 0 });
+  }
+  if (now - (ONL._lastWd || 0) >= 1000) { ONL._lastWd = now; if (!ONL.finished && now - ONL.lastRx > 15000) onlPeerLeft(); }
 }
 function onlPack(p) { return [+p.y.toFixed(1), +p.height.toFixed(1), p.score, Math.round(p.stamina), +p.chargeLevel.toFixed(2), p.charging ? 1 : 0, p.chargeCooldown > 0 ? 1 : 0, p.frozenFor > 0 ? 1 : 0, +(p.squish || 0).toFixed(2)]; }
 function onlHostBroadcast() {
@@ -6832,7 +6884,6 @@ function onlHostEnded(winner) {
   if (ONL.finished && !ONL.active) return;
   ONL.finished = true;
   onlSend({ t: 'end', winner, s1: game.p1.score, s2: game.p2.score });
-  clearInterval(ONL.stTimer); ONL.stTimer = null;
 }
 function onlRematch() {
   if (ONL.role !== 'host') { econToast('Waiting for the host to start a rematch…', 2000); return; }
@@ -6847,9 +6898,7 @@ function onlGuestStart(m) {
   ONL.finished = false; ONL.active = true; ONL.lastRx = Date.now();
   startGame();
   game.p1.name = (m.hn || 'HOST').toUpperCase(); game.p2.name = onlName().toUpperCase() + ' (YOU)';
-  clearInterval(ONL.hbTimer);
-  ONL.hbTimer = setInterval(() => { if (game._onlineGuest && game.keys) onlSend({ t: 'in', u: game.keys[controls.p1Up] ? 1 : 0, d: game.keys[controls.p1Down] ? 1 : 0, c: game.keys[controls.p1Charge] ? 1 : 0 }); }, 40);
-  clearInterval(ONL.wdTimer); ONL.wdTimer = setInterval(() => { if (ONL.active && !ONL.finished && Date.now() - ONL.lastRx > 9000) onlPeerLeft(); }, 1000);
+  onlWorkerOn();
 }
 function onlGuestGoal(side) {
   audio.score(); triggerShake(10);
@@ -7049,21 +7098,26 @@ function rkBotMatch() {
 </script>
 
 <div id="tut2-box" style="display:none">
-  <div id="tut2-step"></div>
-  <div id="tut2-title"></div>
-  <div id="tut2-text"></div>
-  <div id="tut2-bar"><div id="tut2-bar-fill"></div></div>
-  <div id="tut2-prog"></div>
-  <div id="tut2-btns">
-    <button id="tut2-next" onclick="tut2Next()">NEXT →</button>
-    <button id="tut2-skipstep" onclick="tut2SkipStep()">SKIP STEP</button>
-    <button id="tut2-exit" onclick="tut2Exit(true)">EXIT</button>
+  <img id="tut2-ping" src="assets/mascot_happy.png" alt="Ping" onerror="this.style.display='none'">
+  <div id="tut2-main">
+    <div id="tut2-step"></div>
+    <div id="tut2-title"></div>
+    <div id="tut2-text"></div>
+    <div id="tut2-bar"><div id="tut2-bar-fill"></div></div>
+    <div id="tut2-prog"></div>
+    <div id="tut2-btns">
+      <button id="tut2-next" onclick="tut2Next()">NEXT →</button>
+      <button id="tut2-skipstep" onclick="tut2SkipStep()">SKIP STEP</button>
+      <button id="tut2-exit" onclick="tut2Exit(true)">EXIT</button>
+    </div>
   </div>
 </div>
 <div id="tut2-ring" style="display:none"></div>
 
 <style>
-#tut2-box{position:fixed;z-index:9500;width:340px;background:#07071aee;border:1.5px solid #00ffff88;border-radius:10px;padding:10px 14px 10px;box-shadow:0 0 22px #00ffff33;font-family:inherit;transform-origin:top left;pointer-events:auto;text-align:left}
+#tut2-box{position:fixed;z-index:9500;width:410px;display:flex;gap:10px;align-items:flex-start;background:#07071af0;border:1.5px solid #00ffff88;border-radius:12px;padding:9px 14px 9px 10px;box-shadow:0 0 22px #00ffff33;font-family:inherit;transform-origin:top left;pointer-events:auto;text-align:left;transition:opacity .35s,top .6s ease}
+#tut2-ping{width:62px;height:auto;flex:0 0 62px;margin-top:4px;filter:drop-shadow(0 0 8px #00ffff88);animation:mascotBob 1.8s ease-in-out infinite}
+#tut2-main{flex:1;min-width:0}
 #tut2-step{font-size:9px;letter-spacing:2px;color:#00ffff99}
 #tut2-title{font-size:15px;font-weight:800;letter-spacing:2px;color:#00ffff;margin:2px 0 4px}
 #tut2-text{font-size:12px;line-height:1.5;color:#dde}
@@ -7092,40 +7146,40 @@ const kb = c => `<kbd>${keyLabel(c)}</kbd>`;
 
 function t2Steps() {
   return [
-    { title:'Welcome to the Training Arena', info:true,
-      text:() => `This is the <b>real game</b> with a friendly trainer who returns your shots. Nothing here counts toward your stats. Each step waits for <b>you</b> to actually do it.` },
-    { title:'1 · Move', goal:150, unit:'px',
-      text:() => `Move your paddle up and down with ${kb(controls.p1Up)} and ${kb(controls.p1Down)}.`,
+    { title:"Hi, I'm Ping!", info:true, pose:'happy', nextLabel:"LET'S GO →",
+      text:() => `I'm the little ball you'll be chasing around — and I'm going to teach you everything! This is the <b>real game</b> with a friendly trainer, and nothing here counts toward your stats. I'll wait for you to try each move.` },
+    { title:'1 · Move', goal:150, unit:'px', pose:'neutral',
+      text:() => `First, let's get you moving! Slide your paddle up and down with ${kb(controls.p1Up)} and ${kb(controls.p1Down)}.`,
       init:() => { T2.v.last = game.p1.y; T2.v.moved = 0; },
       tick:() => { T2.v.moved += Math.abs(game.p1.y - T2.v.last); T2.v.last = game.p1.y; return T2.v.moved; } },
-    { title:'2 · Return the ball', goal:3, unit:'returns',
-      text:() => `Line your paddle up with the ball and <b>hit it back</b> 3 times. Where on the paddle it lands changes the angle.`,
+    { title:'2 · Hit me back!', goal:3, unit:'returns', pose:'determined',
+      text:() => `Here I come! Line up with me and <b>hit me back</b> 3 times. Where I land on your paddle changes my angle.`,
       init:() => { T2.v.hits = 0; }, tick:() => T2.v.hits },
-    { title:'3 · Spin', goal:2, unit:'spin hits',
-      text:() => `<b>Move</b> your paddle (${kb(controls.p1Up)}/${kb(controls.p1Down)}) <i>while</i> the ball hits it to put spin on it. A glowing ring shows the curve. Do it twice.`,
+    { title:'3 · Spin', goal:2, unit:'spin hits', pose:'surprised',
+      text:() => `Whoa, I'm getting dizzy! <b>Move</b> your paddle (${kb(controls.p1Up)}/${kb(controls.p1Down)}) <i>while</i> I hit it and you'll put spin on me — I'll curve! Do it twice.`,
       init:() => { T2.v.spins = 0; }, tick:() => T2.v.spins },
-    { title:'4 · Charge shot', goal:1, unit:'charge shot',
-      text:() => `<b>Hold</b> ${kb(controls.p1Charge)} to charge — your paddle glows and the stamina bar beside it drains. <b>Release</b> just as the ball arrives for a power shot.`,
+    { title:'4 · Charge shot', goal:1, unit:'charge shot', pose:'determined',
+      text:() => `Time for power! <b>Hold</b> ${kb(controls.p1Charge)} — your paddle glows and the stamina bar drains. <b>Release</b> just as I arrive and I'll rocket away!`,
       init:() => { game.p1.stamina = 100; game.p1.chargeCooldown = 0; T2.v.c0 = game._chargeHits || 0; },
       tick:() => (game._chargeHits || 0) - T2.v.c0 },
-    { title:'5 · Dash', goal:1, unit:'dash',
-      text:() => `<b>Double-tap</b> ${kb(controls.p1Up)} or ${kb(controls.p1Down)} quickly to dash across the court. A dash costs stamina, so use it to save a shot you can't reach.`,
+    { title:'5 · Dash', goal:1, unit:'dash', pose:'cool',
+      text:() => `Can't reach me? <b>Double-tap</b> ${kb(controls.p1Up)} or ${kb(controls.p1Down)} to dash across the court. It costs stamina, so save it for emergencies!`,
       init:() => { game.p1.stamina = 100; T2.v.d0 = game._dashes || 0; }, tick:() => (game._dashes || 0) - T2.v.d0 },
-    { title:'6 · Turbo ability', goal:1, unit:'turbo',
-      text:() => `Power-up cards give abilities. We lent you <b>Turbo</b>: press ${kb('KeyD')} for 5 seconds of extra speed and charge power.`,
+    { title:'6 · Turbo', goal:1, unit:'turbo', pose:'happy',
+      text:() => `Power-up cards give you abilities. I've lent you <b>Turbo</b>! Press ${kb('KeyD')} for 5 seconds of extra speed and charge power.`,
       init:() => { T2.grant('turbo'); T2.v.t = 0; }, tick:() => { if (game.p1.turboTimer > 0) T2.v.t = 1; return T2.v.t; } },
-    { title:'7 · Supernova', goal:2, unit:'of 2',
-      text:() => `Now <b>Supernova</b>: press ${kb('KeyE')} to arm it, then charge (${kb(controls.p1Charge)}) and release for a <b>8× power</b> shot.`,
+    { title:'7 · Supernova', goal:2, unit:'of 2', pose:'surprised',
+      text:() => `My favourite: <b>Supernova</b>! Press ${kb('KeyE')} to arm it, then charge (${kb(controls.p1Charge)}) and release for an <b>8× power</b> shot. Hold on tight!`,
       init:() => { T2.grant('supernova'); T2.v.armed = 0; game.p1.supernovaCooldown = 0; game.p1.stamina = 100; },
       tick:() => { if (game.p1.snovaArmed) T2.v.armed = 1; return game.p1.supernovaCooldown > 0 ? 2 : T2.v.armed; } },
-    { title:'8 · Pause', goal:1, unit:'pause',
-      text:() => `Press ${kb('Escape')} to pause the game any time.`,
+    { title:'8 · Pause', goal:1, unit:'pause', pose:'neutral',
+      text:() => `Need a breather? Press ${kb('Escape')} to pause. (In online matches Esc opens a "leave match?" box instead — you can't pause another player!)`,
       init:() => { T2.revoke(); }, tick:() => game.paused ? 1 : 0 },
-    { title:'9 · Resume', goal:1, unit:'resume',
-      text:() => `This is the pause menu: <b>RESUME</b>, <b>RESTART</b> or <b>QUIT</b>. Click <b>RESUME</b> to continue.`,
+    { title:'9 · Resume', goal:1, unit:'resume', pose:'neutral',
+      text:() => `This is the pause menu: <b>RESUME</b>, <b>RESTART</b> or <b>QUIT</b>. Click <b>RESUME</b> to keep playing.`,
       tick:() => game.paused ? 0 : 1 },
-    { title:'Training complete!', info:true, nextLabel:'START MENU TOUR →',
-      text:() => `You know every control. Now a quick tour of the real menus — I'll highlight the buttons and <b>you click them</b>.` },
+    { title:'Training complete!', info:true, pose:'cool', nextLabel:'MENU TOUR →',
+      text:() => `Nice moves — you know every control! Now let me show you around the menus. I'll point at the real buttons and <b>you click them</b>. Follow me!` },
   ];
 }
 T2.grant = id => { const p = game.p1; if (!p.draftPowerups.find(d => d.id === id)) p.draftPowerups.push({ id, stacks:1 }); game.mode = 'powerup'; settings.puVariant = 'draft'; game.draftTimer = 1e9; game.draftPending = false; T2.v.granted = true; };
@@ -7147,6 +7201,7 @@ const TOUR = [
   { sel:'#screen-settings .back-btn', screen:'settings', title:'Back', text:'Click <b>BACK</b> to finish the tour.', click:true },
 ];
 
+T2.pose = n => { const e = document.getElementById('tut2-ping'); if (e && n) e.src = 'assets/mascot_' + n + '.png'; };
 function tut2Active() { return document.querySelector('.screen.active')?.id || ''; }
 
 function startTutorial(force) {
@@ -7218,6 +7273,7 @@ function t2Show() {
   const st = T2.steps[T2.idx];
   T2.v.prevHitter = undefined;
   if (st.init) st.init();
+  T2.pose(st.pose || 'neutral');
   document.getElementById('tut2-step').textContent = `TRAINING · STEP ${T2.idx + 1} / ${T2.steps.length}`;
   document.getElementById('tut2-title').textContent = st.title;
   document.getElementById('tut2-text').innerHTML = st.text();
@@ -7245,12 +7301,18 @@ function t2Place() {
   if (T2.phase === 'train') {
     const cr = document.getElementById('game-canvas').getBoundingClientRect();
     const ball = game.balls[0];
-    const want = (ball && ball.y < H * 0.5) ? 'bottom' : 'top';
     const now = Date.now();
-    if (want !== T2.side && now - T2.sideT > 900) { T2.side = want; T2.sideT = now; }
-    // sit in the court centre-left/right opposite the ball horizontally to leave the paddles clear
     const left = cr.left + (cr.width - bw) / 2;
-    const top = T2.side === 'top' ? cr.top + 70 * sc : cr.bottom - bh - 8 * sc; // top slot sits below the score
+    const slotTop = cr.top + 70 * sc, slotBot = cr.bottom - bh - 8 * sc;
+    // Stay put. Only hop to the other slot if the ball is parked on the box for a while.
+    if (ball && now - T2.sideT > 5000) {
+      const cur = T2.side === 'top' ? slotTop : slotBot;
+      const bx = cr.left + ball.x * (cr.width / W), by = cr.top + ball.y * (cr.height / H);
+      const hit = bx > left - 30 && bx < left + bw + 30 && by > cur - 30 && by < cur + bh + 30;
+      T2.v.overlapT = hit ? (T2.v.overlapT || now) : 0;
+      if (T2.v.overlapT && now - T2.v.overlapT > 1500) { T2.side = T2.side === 'top' ? 'bottom' : 'top'; T2.sideT = now; T2.v.overlapT = 0; }
+    }
+    const top = T2.side === 'top' ? slotTop : slotBot;
     box.style.left = left + 'px'; box.style.top = top + 'px';
     box.style.opacity = '0.93';
   } else {
@@ -7284,6 +7346,7 @@ function t2TourShow() {
   if (T2.idx >= TOUR.length) { t2Finish(); return; }
   const st = TOUR[T2.idx];
   T2.ringSel = st.sel;
+  T2.pose(st.info ? 'happy' : 'determined');
   document.getElementById('tut2-step').textContent = `MENU TOUR · ${T2.idx + 1} / ${TOUR.length}`;
   document.getElementById('tut2-title').textContent = st.title;
   document.getElementById('tut2-text').innerHTML = st.text;
