@@ -305,6 +305,21 @@ body.stats-active{align-items:flex-start}
 /* 2P mode shows second slide on right */
 #mc-right.p2-mode #mc-charge-btn{display:none}
 #mc-right:not(.p2-mode) #mc-p2-slide{display:none}
+/* Dev Tuning Overlay */
+#dev-overlay{position:fixed;top:12px;right:12px;z-index:999;background:#08081acc;border:1px solid #ffffff20;border-radius:10px;padding:12px 16px;width:280px;max-height:92vh;overflow-y:auto;display:none;font-size:12px;color:#ccc;backdrop-filter:blur(8px);box-shadow:0 0 30px #00000088}
+#dev-overlay.open{display:block}
+.dev-title{color:#00ffff;font-weight:800;font-size:13px;letter-spacing:.05em;margin-bottom:10px;display:flex;justify-content:space-between;align-items:center}
+.dev-title span{color:#ffffff44;font-size:10px}
+.dev-row{display:flex;flex-direction:column;margin-bottom:8px}
+.dev-row label{display:flex;justify-content:space-between;margin-bottom:3px;color:#aaa;font-size:11px}
+.dev-row label span{color:#00ffff;font-weight:700;min-width:36px;text-align:right}
+.dev-row input[type=range]{width:100%;accent-color:#00ffff;cursor:pointer;height:4px}
+.dev-actions{display:grid;grid-template-columns:1fr 1fr;gap:5px;margin:8px 0}
+.dev-btn{padding:5px 6px;background:#ffffff08;border:1px solid #ffffff18;border-radius:5px;color:#aaa;font-size:10px;cursor:pointer;transition:all .15s;text-align:center}
+.dev-btn:hover{background:#00ffff18;border-color:#00ffff55;color:#00ffff}
+.dev-copy{width:100%;padding:6px;background:#ff990011;border:1px solid #ff990044;border-radius:5px;color:#ff9900;font-size:11px;cursor:pointer;margin-top:4px;transition:all .15s}
+.dev-copy:hover{background:#ff990033;border-color:#ff9900}
+.dev-sep{border:none;border-top:1px solid #ffffff12;margin:8px 0}
 </style>
 </head>
 <body>
@@ -1229,6 +1244,14 @@ let BALL_R = 8;
 const CX = W / 2, CY = H / 2;
 const MAX_SPEED = 22, MIN_SPEED = 4;
 const PADDLE_SPEED = 7;
+const DEV_CFG = {
+  ballBaseSpeed: 5,
+  paddleSpeed:   7,
+  spinForce:     1.0,
+  chargeBoost:   1.5,
+  dashMult:      1.5,
+  hitstopMs:     60,
+};
 
 /* ════════════════════════════════════════════════════════════
    SETTINGS
@@ -2184,7 +2207,7 @@ function playChord(notes, vol=0.28) {
   });
 }
 const audio = {
-  hit:     (speed=8) => { const t = Math.min(1, (speed - 4) / 18); playTone(220 + t*400, 480 + t*500, 0.08, 0.20, 'square'); },
+  hit:     (speed=8, rally=0) => { const t = Math.min(1, (speed - 4) / 18); const r = Math.min(1, rally / 20); playTone(220 + t*400 + r*120, 480 + t*500 + r*220, 0.08 + r*0.04, 0.20, 'square'); },
   wall:    () => playTone(200, 160, 0.07, 0.18, 'sine'),
   score:   () => playChord([[520, 680, 0.18, 0], [680, 880, 0.18, 0.14], [880, 1200, 0.25, 0.28]], 0.30),
   powerup: () => playTone(300, 950, 0.22, 0.28, 'sine'),
@@ -3377,7 +3400,7 @@ function tryChargeRelease(player) {
     // SYNERGY: Overdrive — Glass Cannon + Turbo gives 2.5× charge power
     const isOverdrive = player.turboTimer > 0 && getPlayerDraftStacks(player, 'glasscannon') > 0;
     const turboMult  = player.turboTimer > 0 ? (isOverdrive ? 2.5 : 1.5) : 1;
-    const baseBoost  = isSupernova ? 7.0 : (1.5 + overStacks * 0.5);
+    const baseBoost  = isSupernova ? 7.0 : (DEV_CFG.chargeBoost + overStacks * 0.5);
     const boost      = 1 + player.chargeLevel * baseBoost * turboMult;
     nearBall.vx *= boost; nearBall.vy *= boost;
     if (!isSupernova) clampSpeed(nearBall);
@@ -3385,6 +3408,9 @@ function tryChargeRelease(player) {
     spawnParticles(nearBall.x, nearBall.y, isSupernova ? '#ffcc00' : player.color,
                    isSupernova ? 80 : 30, true);
     triggerShake(isSupernova ? 20 : 5 + player.chargeLevel * 5);
+    // Hitstop + screen flash for charged shots
+    game.hitStopFrames = Math.max(game.hitStopFrames, Math.round(DEV_CFG.hitstopMs / (1000/60)));
+    game._chargeFlash = isSupernova ? 10 : 6;
     if (player.chargeLevel > 0.9) checkAch('full_charge');
     if (player === game.p1) {
       game._usedCharge = true;
@@ -3418,7 +3444,7 @@ function activateSupernova(player) {
 function executeDash(player, dir) {
   if (player.dashCooldown > 0 || player.frozenFor > 0 || player.stamina < 30) return;
   const fromY = player.y;
-  player.y = Math.max(player.height / 2, Math.min(H - player.height / 2, player.y + dir * player.height * 1.5));
+  player.y = Math.max(player.height / 2, Math.min(H - player.height / 2, player.y + dir * player.height * DEV_CFG.dashMult));
   player.stamina = Math.max(0, player.stamina - 30);
   player.dashCooldown = 0.5;
   // Trail of particles along the dash path
@@ -3430,6 +3456,7 @@ function executeDash(player, dir) {
   }
   // Big burst at landing spot
   spawnParticles(px, player.y, player.color, 20, true);
+  player.squish = 1.6; // stronger squash on dash
 }
 
 /* ════════════════════════════════════════════════════════════
@@ -3535,7 +3562,7 @@ function collideBallPaddle(ball, player, pX, isLeft) {
     // Spin — Heavy Hitter amplifies it, but is capped tightly to prevent extreme angles
     const heavyStacks = getPlayerDraftStacks(player, 'heavyhitter');
     const spinMult = 1 + heavyStacks * 1.2;
-    const spinAdd = (player.dy * 0.22 + hitPos * 0.18) * spinMult;
+    const spinAdd = (player.dy * 0.22 + hitPos * 0.18) * spinMult * DEV_CFG.spinForce;
     ball.spin = (ball.spin * 0.5 + spinAdd) * 1.1;
     const spinCap = heavyStacks > 0 ? 1.8 + heavyStacks * 1.2 : 3;
     ball.spin = Math.max(-spinCap, Math.min(spinCap, ball.spin));
@@ -3673,7 +3700,7 @@ function collideBallPaddle(ball, player, pX, isLeft) {
   game.rallyCount++;
   if (game.rallyCount > game.maxRallyThisGame) game.maxRallyThisGame = game.rallyCount;
 
-  audio.hit(ball.speed);
+  audio.hit(ball.speed, game.rallyCount);
   // Bot rally commentary at 10, 18 hits
   if (game._activeBot && game._activeBot.rally && (game.rallyCount === 10 || game.rallyCount === 18)) {
     if (Math.random() < 0.5) showBotSpeech(game._activeBot.rally[Math.floor(Math.random()*game._activeBot.rally.length)]);
@@ -4073,7 +4100,7 @@ function applyPersistentRandToBall(ball) {
 function makeBall(mult=1) {
   const angle = (Math.random()*.8-.4);
   const speedMult = settings.ballSpeed === 'fast' ? 1.5 : settings.ballSpeed === 'slow' ? 0.65 : 1;
-  const speed = 5 * mult * speedMult;
+  const speed = DEV_CFG.ballBaseSpeed * mult * speedMult;
   const dir = Math.random()<.5 ? 1 : -1;
   return { x:CX, y:CY+(Math.random()-.5)*100, vx:Math.cos(angle)*speed*dir, vy:Math.sin(angle)*speed, spin:0, trail:[], ghostTimer:0, slowTimer:0, wallBounces:0, speed, _lastHitter:null, _history:[] };
 }
@@ -4320,7 +4347,7 @@ function update(dt) {
   // Player input
   const p1 = game.p1, p2 = game.p2;
   const p1Charging = settings.physics && !!game.keys[controls.p1Charge] && p1.stamina > 5 && p1.chargeCooldown <= 0;
-  const p1spd = PADDLE_SPEED * (1 + getPlayerDraftStacks(p1,'quickfeet') * 0.18) * (p1.turboTimer > 0 ? 1.5 : 1) * (p1Charging ? 0.8 : 1);
+  const p1spd = DEV_CFG.paddleSpeed * (1 + getPlayerDraftStacks(p1,'quickfeet') * 0.18) * (p1.turboTimer > 0 ? 1.5 : 1) * (p1Charging ? 0.8 : 1);
   if (p1.frozenFor <= 0) {
     if (game.keys[controls.p1Up]) p1.dy = -p1spd;
     else if (game.keys[controls.p1Down]) p1.dy = p1spd;
@@ -4330,7 +4357,7 @@ function update(dt) {
 
   if (game.opponent === '2p') {
     const p2Charging = settings.physics && !!game.keys[controls.p2Charge] && p2.stamina > 5 && p2.chargeCooldown <= 0;
-    const p2spd = PADDLE_SPEED * (1 + getPlayerDraftStacks(p2,'quickfeet') * 0.18) * (p2.turboTimer > 0 ? 1.5 : 1) * (p2Charging ? 0.8 : 1);
+    const p2spd = DEV_CFG.paddleSpeed * (1 + getPlayerDraftStacks(p2,'quickfeet') * 0.18) * (p2.turboTimer > 0 ? 1.5 : 1) * (p2Charging ? 0.8 : 1);
     if (p2.frozenFor <= 0) {
       if (game.keys[controls.p2Up]) p2.dy = -p2spd;
       else if (game.keys[controls.p2Down]) p2.dy = p2spd;
@@ -4661,6 +4688,14 @@ function render(ts) {
     ctx.fillStyle = game.flashColor;
     ctx.fillRect(0, 0, W, H);
     ctx.globalAlpha = 1;
+  }
+  // Charge shot white impact flash
+  if (game._chargeFlash > 0) {
+    ctx.globalAlpha = (game._chargeFlash / 10) * 0.35;
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(0, 0, W, H);
+    ctx.globalAlpha = 1;
+    game._chargeFlash--;
   }
 
   ctx.restore();
@@ -5336,10 +5371,14 @@ function tutShowStep() {
     nextBtn.textContent = 'COMPLETE CHALLENGE ✓';
     nextBtn.style.opacity = '0.4';
     nextBtn.style.cursor = 'not-allowed';
+    nextBtn.style.background = '';
+    nextBtn.style.borderColor = '';
   } else {
     nextBtn.textContent = step.last ? 'PLAY NOW →' : 'NEXT →';
     nextBtn.style.opacity = '';
     nextBtn.style.cursor = '';
+    nextBtn.style.background = '';
+    nextBtn.style.borderColor = '';
   }
 
   const box = document.getElementById('tut-box');
@@ -5873,6 +5912,78 @@ function getP2SkinColors() {
 checkAutoTutorial();
 
 // Navigation is handled entirely by auth.onAuthStateChanged above.
+
+/* ════════════════════════════════════════════════════════════
+   DEV TUNING OVERLAY
+════════════════════════════════════════════════════════════ */
+function devSync() {
+  DEV_CFG.ballBaseSpeed = +document.getElementById('dv-bs').value;
+  DEV_CFG.paddleSpeed   = +document.getElementById('dv-ps').value;
+  DEV_CFG.spinForce     = +document.getElementById('dv-sf').value;
+  DEV_CFG.chargeBoost   = +document.getElementById('dv-cb').value;
+  DEV_CFG.dashMult      = +document.getElementById('dv-dd').value;
+  DEV_CFG.hitstopMs     = +document.getElementById('dv-hs').value;
+  document.getElementById('dv-bs-v').textContent = DEV_CFG.ballBaseSpeed.toFixed(1);
+  document.getElementById('dv-ps-v').textContent = DEV_CFG.paddleSpeed.toFixed(1);
+  document.getElementById('dv-sf-v').textContent = DEV_CFG.spinForce.toFixed(1);
+  document.getElementById('dv-cb-v').textContent = DEV_CFG.chargeBoost.toFixed(1);
+  document.getElementById('dv-dd-v').textContent = DEV_CFG.dashMult.toFixed(1);
+  document.getElementById('dv-hs-v').textContent = DEV_CFG.hitstopMs;
+}
+function devToggle() {
+  const el = document.getElementById('dev-overlay');
+  const opening = !el.classList.contains('open');
+  el.classList.toggle('open');
+  if (game.running && !game.paused && opening) pauseGame();
+  else if (game.running && game.paused && !el.classList.contains('open')) resumeGame();
+}
+function devTriggerDraft() {
+  if (game.mode === 'powerup') game.draftPending = true;
+}
+function devSpawnOrb() {
+  if (game.running) spawnRandomPU();
+}
+function devAddMultiball() {
+  if (game.running) game.balls.push(makeBall(1 + Math.random() * 0.3));
+}
+function devForceAICharge() {
+  if (game.running && game.p2) game.p2.chargeLevel = 0.95;
+}
+function devCopyConfig() {
+  const json = JSON.stringify(DEV_CFG, null, 2);
+  navigator.clipboard.writeText(json).then(() => {
+    const btn = document.querySelector('.dev-copy');
+    const orig = btn.textContent;
+    btn.textContent = '✅ Copied!';
+    setTimeout(() => { btn.textContent = orig; }, 1500);
+  }).catch(() => {});
+}
+document.addEventListener('keydown', e => {
+  if (e.code === 'Backquote') {
+    const tag = document.activeElement?.tagName;
+    if (tag === 'INPUT' || tag === 'TEXTAREA') return;
+    e.preventDefault();
+    devToggle();
+  }
+});
 </script>
+
+<div id="dev-overlay">
+  <div class="dev-title">🔧 DEV TUNING <span>~ to toggle</span></div>
+  <div class="dev-row"><label>Ball Base Speed <span id="dv-bs-v">5.0</span></label><input type="range" id="dv-bs" min="1" max="12" step="0.5" value="5" oninput="devSync()"></div>
+  <div class="dev-row"><label>Paddle Speed <span id="dv-ps-v">7.0</span></label><input type="range" id="dv-ps" min="2" max="16" step="0.5" value="7" oninput="devSync()"></div>
+  <div class="dev-row"><label>Spin Curve Force <span id="dv-sf-v">1.0</span></label><input type="range" id="dv-sf" min="0" max="3" step="0.1" value="1" oninput="devSync()"></div>
+  <div class="dev-row"><label>Charge Boost <span id="dv-cb-v">1.5</span></label><input type="range" id="dv-cb" min="0.5" max="4" step="0.1" value="1.5" oninput="devSync()"></div>
+  <div class="dev-row"><label>Dash Distance ×H <span id="dv-dd-v">1.5</span></label><input type="range" id="dv-dd" min="0.5" max="3" step="0.1" value="1.5" oninput="devSync()"></div>
+  <div class="dev-row"><label>Hitstop ms <span id="dv-hs-v">60</span></label><input type="range" id="dv-hs" min="0" max="200" step="5" value="60" oninput="devSync()"></div>
+  <hr class="dev-sep">
+  <div class="dev-actions">
+    <button class="dev-btn" onclick="devTriggerDraft()">🃏 Trigger Draft</button>
+    <button class="dev-btn" onclick="devSpawnOrb()">⭐ Spawn Orb</button>
+    <button class="dev-btn" onclick="devAddMultiball()">🎱 Multiball</button>
+    <button class="dev-btn" onclick="devForceAICharge()">⚡ AI Charge</button>
+  </div>
+  <button class="dev-copy" onclick="devCopyConfig()">📋 Copy Config JSON</button>
+</div>
 </body>
 </html>
