@@ -61,6 +61,13 @@ body{background:radial-gradient(ellipse at center,#12122a 0%,#05050f 70%);color:
 .q-row.done{background:#ffe06614;border-color:#ffe06644}
 .q-bar{height:5px;background:#ffffff14;border-radius:3px;overflow:hidden;margin-top:5px}.q-bar>div{height:100%;background:linear-gradient(90deg,#00ffff,#44ff99)}
 #econ-toast{position:fixed;left:50%;bottom:70px;transform:translateX(-50%);z-index:9998;background:#101020ee;border:1px solid #ffe06688;border-radius:8px;padding:10px 22px;font-size:12px;letter-spacing:1px;color:#ffe066;text-align:center;pointer-events:none;display:none}
+.onl-panel{display:flex;flex-direction:column;align-items:center;gap:10px;width:100%;margin-top:6px}
+.onl-row{display:flex;align-items:center;gap:8px;font-size:12px;color:#aaa;letter-spacing:1px}
+.onl-row select{background:#10101e;color:#ddd;border:1px solid #ffffff22;border-radius:3px;padding:5px 8px;font-size:12px}
+#onl-code{font-size:50px;font-weight:900;letter-spacing:12px;color:#00ffff;text-shadow:0 0 24px #00ffff77;cursor:pointer;padding-left:12px}
+#onl-code-in{width:230px;text-align:center;font-size:30px;letter-spacing:8px;padding:8px;background:#0c0c1a;border:1.5px solid #00ffff66;border-radius:6px;color:#00ffff;font-family:inherit;text-transform:uppercase}
+#rk-card{display:flex;align-items:center;gap:20px;padding:14px 26px;border:1.5px solid #ffffff22;border-radius:10px;background:#ffffff07;margin-top:8px;min-width:480px}
+.rk-bar{height:8px;background:#ffffff14;border-radius:4px;overflow:hidden;width:240px;margin-top:6px}.rk-bar>div{height:100%;background:linear-gradient(90deg,#00ffff,#44ff99)}
 @keyframes hueSpin{to{filter:hue-rotate(360deg)}}
 #menu-mascot{position:absolute;right:26px;bottom:20px;width:78px;z-index:4;cursor:pointer;animation:mascotBob 2.2s ease-in-out infinite;filter:drop-shadow(0 0 12px #00ffff66);transition:transform .15s}
 #menu-mascot:active{transform:scale(.88)}
@@ -453,6 +460,11 @@ body{background:radial-gradient(ellipse at center,#12122a 0%,#05050f 70%);color:
       <button class="menu-btn mbs" onclick="startRandomGame()" title="Random mode, map and rules — you only pick the bot"><span class="menu-btn-icon">🎲</span>RANDOM</button>
       <button class="menu-btn mbs" onclick="nav('tournament')"><span class="menu-btn-icon">🏆</span>TOURNAMENT</button>
     </div>
+    <div class="menu-btn-grid" style="margin-top:8px;grid-template-columns:repeat(3,1fr)">
+      <button class="menu-btn mbs" onclick="nav('online')" title="Play a friend with a lobby code"><span class="menu-btn-icon">🌐</span>ONLINE</button>
+      <button class="menu-btn mbs" onclick="nav('ranked')" title="Climb the ranked ladder"><span class="menu-btn-icon">🏅</span>RANKED</button>
+      <button class="menu-btn mbs" onclick="nav('story')" title="Story mode"><span class="menu-btn-icon">📖</span>STORY</button>
+    </div>
     <div class="menu-mini-row" id="menu-mini-row">
       <button class="menu-mini" onclick="nav('shop')"><span>🛒</span>SHOP</button>
       <button class="menu-mini" onclick="nav('quests')"><span>📜</span>QUESTS</button>
@@ -745,16 +757,15 @@ body{background:radial-gradient(ellipse at center,#12122a 0%,#05050f 70%);color:
     </div>
     <!-- Ranked block (locked) -->
     <div id="ranked-block">
-      <div class="ranked-coming-soon-badge">🔒 COMING SOON</div>
       <div style="font-size:9px;letter-spacing:2px;color:#666;margin-bottom:4px">RANKED</div>
       <div id="st-rank-display" style="font-size:15px;font-weight:700;color:#777">🗑️ Trash</div>
-      <div style="font-size:9px;color:#444;margin-top:2px">Online Multiplayer Only</div>
+      <div id="st-rank-sub" style="font-size:9px;color:#666;margin-top:2px">Play Ranked from the main menu</div>
     </div>
   </div>
 
   <!-- Rank ladder teaser -->
   <div id="rank-ladder">
-    <div style="font-size:9px;letter-spacing:2px;color:#555;margin-bottom:6px">RANKED LADDER  ·  Online Multiplayer  ·  Coming Soon</div>
+    <div style="font-size:9px;letter-spacing:2px;color:#555;margin-bottom:6px">RANKED LADDER  ·  Online Matches</div>
     <div id="rank-ladder-tiers"></div>
   </div>
 
@@ -895,6 +906,59 @@ body{background:radial-gradient(ellipse at center,#12122a 0%,#05050f 70%);color:
     <div class="econ-tab" data-tab="maps" onclick="shopTab('maps')">MAPS</div>
   </div>
   <div class="econ-body" id="shop-body"></div>
+</div>
+
+<!-- ONLINE -->
+<div id="screen-online" class="screen" style="justify-content:flex-start;padding:14px 40px;max-height:600px">
+  <button class="back-btn" onclick="nav('menu')">← BACK</button>
+  <div class="econ-head"><div class="screen-title" style="margin:0">🌐 ONLINE PLAY</div></div>
+  <div class="econ-tabs">
+    <div class="econ-tab on" id="onl-tab-create" onclick="onlTab('create')">CREATE LOBBY</div>
+    <div class="econ-tab" id="onl-tab-join" onclick="onlTab('join')">JOIN WITH CODE</div>
+  </div>
+  <div id="onl-create" class="onl-panel">
+    <div class="onl-row"><span>Map</span><select id="onl-arena" onchange="ONL.arenaSel=this.value"></select></div>
+    <div class="onl-row"><span>First to</span>
+      <button class="var-btn" data-w="5" onclick="onlWin(5)">5</button><button class="var-btn selected" data-w="11" onclick="onlWin(11)">11</button><button class="var-btn" data-w="21" onclick="onlWin(21)">21</button></div>
+    <button class="start-btn" id="onl-create-btn" style="padding:11px 40px;font-size:14px" onclick="onlCreate()">CREATE LOBBY</button>
+    <div id="onl-code-box" style="display:none">
+      <div style="font-size:10px;letter-spacing:3px;color:#777">YOUR LOBBY PASSKEY</div>
+      <div id="onl-code" onclick="onlCopy()" title="Click to copy">-----</div>
+      <div style="font-size:10px;color:#666">Click the code to copy it, then send it to your friend</div>
+      <div id="onl-peer" style="margin:10px 0;font-size:13px;color:#aaa">Waiting for a player to join…</div>
+      <button class="start-btn" id="onl-start-btn" style="padding:12px 44px;font-size:15px;display:none" onclick="onlStartMatch()">▶ START MATCH</button>
+    </div>
+  </div>
+  <div id="onl-join" class="onl-panel" style="display:none">
+    <div style="font-size:11px;color:#888;letter-spacing:1px">Enter the passkey your friend gave you</div>
+    <input id="onl-code-in" maxlength="8" placeholder="ABCDE" autocomplete="off" spellcheck="false" oninput="this.value=this.value.toUpperCase().replace(/[^A-Z0-9]/g,'')" onkeydown="if(event.key==='Enter')onlJoinClick()">
+    <button class="start-btn" style="padding:11px 40px;font-size:14px" onclick="onlJoinClick()">JOIN</button>
+  </div>
+  <div id="onl-status" style="margin-top:12px;font-size:12px;letter-spacing:1px;color:#8ab;min-height:18px;text-align:center"></div>
+  <div style="font-size:10px;color:#555;max-width:560px;text-align:center;margin-top:8px;line-height:1.6">Lobbies are friendly matches: Classic rules with Extra Functions on (spin, charge, dash). You earn the usual coins &amp; XP. The host's map is used for both players.</div>
+</div>
+
+<!-- RANKED -->
+<div id="screen-ranked" class="screen" style="justify-content:flex-start;padding:14px 40px;max-height:600px">
+  <button class="back-btn" onclick="nav('menu')">← BACK</button>
+  <div class="econ-head"><div class="screen-title" style="margin:0">🏅 RANKED</div></div>
+  <div id="rk-card"></div>
+  <div style="display:flex;gap:10px;margin-top:10px;align-items:center">
+    <button class="start-btn" id="rk-find" style="padding:12px 44px;font-size:15px" onclick="rkFind()">🔍 FIND MATCH</button>
+    <button class="start-btn" id="rk-cancel" style="padding:12px 30px;font-size:13px;display:none;background:#ff44441a;border-color:#ff4444;color:#ff6666;box-shadow:none" onclick="rkCancel()">CANCEL</button>
+  </div>
+  <div id="rk-status" style="margin-top:10px;font-size:12px;letter-spacing:1px;color:#8ab;min-height:18px;text-align:center"></div>
+  <button class="start-btn" id="rk-bot" style="display:none;padding:9px 26px;font-size:11px;margin-top:6px;background:#ff96001a;border-color:#ff960077;color:#ff9600;box-shadow:none" onclick="rkBotMatch()">NO ONE ONLINE? PLAY A RANKED BOT MATCH (reduced points)</button>
+  <div id="rk-ladder" style="margin-top:12px;width:100%"></div>
+  <div style="font-size:10px;color:#555;max-width:620px;text-align:center;margin-top:8px;line-height:1.6">Ranked matches are Classic, first to 11, Extra Functions on. <b style="color:#44ff99">Win +25</b> (up to +35 for a blowout) · <b style="color:#ff6666">Loss −15</b> · Quitting mid-match counts as a loss. Needs an account so your rank is saved.</div>
+</div>
+
+<!-- STORY (shell — chapters are added later) -->
+<div id="screen-story" class="screen" style="justify-content:flex-start;padding:14px 40px;max-height:600px">
+  <button class="back-btn" onclick="nav('menu')">← BACK</button>
+  <div class="econ-head"><div class="screen-title" style="margin:0">📖 STORY MODE</div></div>
+  <img id="story-mascot" src="assets/mascot_happy.png" alt="" style="width:120px;margin-top:14px;animation:mascotBob 2s ease-in-out infinite" onerror="this.style.display='none'">
+  <div id="story-body" style="width:100%;margin-top:10px"></div>
 </div>
 
 <!-- QUESTS -->
@@ -4086,6 +4150,7 @@ function checkWin() {
 }
 
 function endGame(winner) {
+  if (game._onlineHost && typeof onlHostEnded === 'function') onlHostEnded(winner);
   game.running = false;
   if (game.animId) { cancelAnimationFrame(game.animId); game.animId = null; }
 
@@ -4313,7 +4378,7 @@ function startGame() {
   game._loadoutConfirmed = false;
   syncActiveSkin();
   if (settings.puVariant === 'draft' && typeof draftUnlocked === 'function' && !draftUnlocked()) settings.puVariant = 'random';
-  if (typeof arenaOwned === 'function' && !arenaOwned(settings.arena)) settings.arena = 'classic';
+  if (typeof arenaOwned === 'function' && !game._onlineGuest && !arenaOwned(settings.arena)) settings.arena = 'classic';
   stopMenuAnimation();
   nav('game');
 
@@ -4425,6 +4490,7 @@ function startCountdown(cb) {
    PAUSE
 ════════════════════════════════════════════════════════════ */
 function pauseGame() {
+  if (game._onlineHost || game._onlineGuest) return; // no pausing in online matches
   if (!game.running || game.countdown || game.draftActive) return;
   game.paused = !game.paused;
   document.getElementById('pause-overlay').classList.toggle('visible', game.paused);
@@ -4438,6 +4504,15 @@ function resumeGame() { if (game.paused) pauseGame(); }
 /* ════════════════════════════════════════════════════════════
    KEYBOARD
 ════════════════════════════════════════════════════════════ */
+// Online guests don't simulate: their dash / charge-release are sent to the host instead
+function doDash(player, dir) {
+  if (game._onlineGuest) { if (typeof onlSend === 'function') onlSend({ t:'ev', k:'dash', dir }); return; }
+  executeDash(player, dir);
+}
+function doRelease(player) {
+  if (game._onlineGuest) { if (typeof onlSend === 'function') onlSend({ t:'ev', k:'release' }); return; }
+  tryChargeRelease(player);
+}
 document.addEventListener('keydown', e => {
   // Don't steal keys while user is typing in a text field
   const tag = document.activeElement?.tagName;
@@ -4468,11 +4543,11 @@ document.addEventListener('keydown', e => {
     const now = Date.now();
     const DBL = 250;
     if (e.code === controls.p1Up) {
-      if (now - game.p1.lastUpPress < DBL) executeDash(game.p1, -1);
+      if (now - game.p1.lastUpPress < DBL) doDash(game.p1, -1);
       game.p1.lastUpPress = now;
     }
     if (e.code === controls.p1Down) {
-      if (now - game.p1.lastDownPress < DBL) executeDash(game.p1, 1);
+      if (now - game.p1.lastDownPress < DBL) doDash(game.p1, 1);
       game.p1.lastDownPress = now;
     }
     if (game.opponent === '2p') {
@@ -4493,7 +4568,7 @@ document.addEventListener('visibilitychange', () => {
 document.addEventListener('keyup', e => {
   const tag = document.activeElement?.tagName;
   if (tag === 'INPUT' || tag === 'TEXTAREA') { game.keys[e.code] = false; return; }
-  if (e.code === controls.p1Charge && game.running && !game.paused) tryChargeRelease(game.p1);
+  if (e.code === controls.p1Charge && game.running && !game.paused) doRelease(game.p1);
   if (e.code === controls.p2Charge && game.running && !game.paused && game.opponent === '2p') tryChargeRelease(game.p2);
   game.keys[e.code] = false;
 });
@@ -4503,6 +4578,7 @@ document.addEventListener('keyup', e => {
 ════════════════════════════════════════════════════════════ */
 function update(dt) {
   if (!game.running) return;
+  if (game._onlineGuest) { if (typeof onlGuestUpdate === 'function') onlGuestUpdate(dt); return; }
 
   // Draft timer — marks draft as pending; it fires after next point, not mid-rally
   if (game.mode === 'powerup' && settings.puVariant === 'draft' && !game.draftPending) {
@@ -5397,7 +5473,7 @@ document.addEventListener('touchstart', _unlockAudio, { once: true });
     p1Update(e.changedTouches[0]);
     const now = Date.now();
     if (now - p1LastTap < 250 && settings.physics && game.running && !game.paused && !game.draftActive) {
-      executeDash(game.p1, game.keys[controls.p1Up] ? -1 : 1);
+      doDash(game.p1, game.keys[controls.p1Up] ? -1 : 1);
     }
     p1LastTap = now;
   }, { passive: false });
@@ -5413,7 +5489,7 @@ document.addEventListener('touchstart', _unlockAudio, { once: true });
   chargeBtn.addEventListener('touchend',   e => {
     e.preventDefault();
     game.keys[controls.p1Charge] = false; chargeBtn.classList.remove('pressed');
-    if (game.running && !game.paused) tryChargeRelease(game.p1);
+    if (game.running && !game.paused) doRelease(game.p1);
   }, { passive: false });
   chargeBtn.addEventListener('touchcancel',e => { game.keys[controls.p1Charge] = false; chargeBtn.classList.remove('pressed'); }, { passive: false });
 
@@ -6538,6 +6614,20 @@ function renderQuests() {
   document.getElementById('quest-body').innerHTML = h;
 }
 
+/* ── Story mode shell ── (STORY.chapters is empty until the story is written) */
+const STORY = { title:'The Little Ball', chapters:[] };
+function renderStory() {
+  const b = document.getElementById('story-body');
+  if (!STORY.chapters.length) {
+    b.innerHTML = `<div style="text-align:center;color:#aab;line-height:1.8;max-width:520px;margin:0 auto">
+      <div style="font-size:18px;font-weight:800;letter-spacing:3px;color:#00ffff;margin-bottom:6px">${STORY.title.toUpperCase()}</div>
+      <div style="font-size:12px">Our little ball is about to leave the court and see the world…<br>The first chapter is still being written.</div>
+      <div style="margin-top:16px;padding:10px 18px;border:1px dashed #ffffff33;border-radius:8px;color:#667;font-size:11px;letter-spacing:2px">CHAPTER 1 · COMING SOON</div></div>`;
+    return;
+  }
+  b.innerHTML = STORY.chapters.map((c, i) => `<div class="q-row"><div style="font-size:18px">${c.icon || '📖'}</div><div style="flex:1"><div style="font-size:12px;letter-spacing:1px;color:#ddd">Chapter ${i + 1} · ${c.title}</div><div style="font-size:10px;color:#777">${c.desc || ''}</div></div></div>`).join('');
+}
+
 /* ── Mascot ── */
 const MASCOT_POSES = ['neutral','happy','determined','surprised','cool','sad'];
 let _mascotTimer = null;
@@ -6551,10 +6641,12 @@ _gameFinishHooks.push(w => { _lastP1Won = w; });
 
 /* ── Navigation hook ── */
 function econNav(id) {
+  if (typeof onlNav === 'function') { try { onlNav(id); } catch(e) { console.warn('onlNav', e); } }
   if (id === 'gameover') { const m = document.getElementById('go-mascot'); if (m) m.src = 'assets/mascot_' + (_lastP1Won ? 'happy' : 'sad') + '.png'; }
   if (id === 'menu') { const e = document.getElementById('menu-coins-n'); if (e) e.textContent = (loadStats().coins || 0).toLocaleString(); }
   if (id === 'shop') { syncActiveSkin(); renderShop(); }
   if (id === 'quests') renderQuests();
+  if (id === 'story') renderStory();
   if (id === 'settings') renderArenaOptions();
   if (id === 'mode') {
     const ok = draftUnlocked();
@@ -6562,6 +6654,397 @@ function econNav(id) {
     if (btn) { btn.textContent = ok ? 'DRAFT (Choose cards)' : `🔒 DRAFT (${getUnlockedCards(loadStats()).length}/5 cards)`; btn.style.opacity = ok ? '' : '.55'; }
     if (!ok && settings.puVariant === 'draft') { settings.puVariant = 'random'; document.querySelectorAll('.var-btn').forEach(el => el.classList.toggle('selected', el.dataset.var === 'random')); }
   }
+}
+</script>
+
+<script id="online-script">
+'use strict';
+/* ════════════════════════════════════════════════════════════
+   ONLINE PLAY — lobbies (passkey) + ranked matchmaking
+   Transport: Supabase Realtime broadcast channels (no tables needed).
+   Falls back to same-browser BroadcastChannel when offline (for testing).
+   Host runs the real simulation; guest sends inputs and renders states.
+════════════════════════════════════════════════════════════ */
+const ONL = { ch:null, qch:null, role:null, ranked:false, peer:null, myId:Math.random().toString(36).slice(2, 8).toUpperCase(), lastRx:0, active:false, finished:false,
+  code:null, snap:null, seq:0, win:11, arenaSel:'classic', waiting:{}, qT0:0, qTimer:null, stTimer:null, hbTimer:null, wdTimer:null, joinTimer:null, matching:false, lastDelta:null, rankedBot:false };
+
+function onlName() { return (typeof _fbUser !== 'undefined' && _fbUser && _fbUser.username) || ('Guest-' + ONL.myId.slice(0, 3).toUpperCase()); }
+function onlStatus(t, bad) { const e = document.getElementById('onl-status'); if (e) { e.textContent = t; e.style.color = bad ? '#ff6666' : '#8ab'; } }
+
+function onlOpen(name, onMsg, onStatus) {
+  if (typeof _sb !== 'undefined' && _sb) {
+    try {
+      const ch = _sb.channel(name, { config: { broadcast: { self: false } } });
+      ch.on('broadcast', { event: 'm' }, ev => { try { onMsg(ev.payload); } catch(e) { console.warn(e); } });
+      ch.subscribe(st => onStatus && onStatus(st));
+      return { send: p => { ch.send({ type: 'broadcast', event: 'm', payload: p }); }, close: () => { try { _sb.removeChannel(ch); } catch(e) {} }, kind: 'supabase' };
+    } catch(e) { console.warn('realtime failed, using local channel', e); }
+  }
+  const bc = new BroadcastChannel(name);
+  bc.onmessage = e => { try { onMsg(e.data); } catch(err) { console.warn(err); } };
+  setTimeout(() => onStatus && onStatus('SUBSCRIBED'), 40);
+  return { send: p => bc.postMessage(p), close: () => bc.close(), kind: 'local' };
+}
+function onlSend(p) { try { if (ONL.ch) ONL.ch.send(p); } catch(e) {} }
+
+/* ── Lobby UI ── */
+function onlTab(t) {
+  document.getElementById('onl-tab-create').classList.toggle('on', t === 'create');
+  document.getElementById('onl-tab-join').classList.toggle('on', t === 'join');
+  document.getElementById('onl-create').style.display = t === 'create' ? 'flex' : 'none';
+  document.getElementById('onl-join').style.display = t === 'join' ? 'flex' : 'none';
+}
+function onlWin(n) { ONL.win = n; document.querySelectorAll('#onl-create .var-btn').forEach(b => b.classList.toggle('selected', +b.dataset.w === n)); }
+function onlCopy() { try { navigator.clipboard.writeText(ONL.code); econToast('Code copied!', 1200); } catch(e) {} }
+function onlGenCode() { const A = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'; let c = ''; for (let i = 0; i < 5; i++) c += A[Math.floor(Math.random() * A.length)]; return c; }
+function onlCfg() { return { win: ONL.ranked ? 11 : ONL.win, arena: ONL.ranked ? 'classic' : ONL.arenaSel, theme: settings.theme, ranked: ONL.ranked }; }
+function onlUpdateLobbyUI() {
+  const p = document.getElementById('onl-peer'), b = document.getElementById('onl-start-btn');
+  if (!p) return;
+  if (ONL.peer) { p.innerHTML = `✅ <b style="color:#44ff99">${ONL.peer.name}</b> joined the lobby`; b.style.display = ONL.role === 'host' ? '' : 'none'; }
+  else { p.textContent = 'Waiting for a player to join…'; b.style.display = 'none'; }
+}
+
+function onlCreate() {
+  onlLeave(true);
+  ONL.role = 'host'; ONL.ranked = false; ONL.peer = null; ONL.code = onlGenCode();
+  document.getElementById('onl-code').textContent = ONL.code;
+  document.getElementById('onl-code-box').style.display = 'block';
+  document.getElementById('onl-create-btn').textContent = 'NEW CODE';
+  onlStatus('Opening lobby…');
+  ONL.ch = onlOpen('pongplus-lobby-' + ONL.code, onlHostMsg, st => {
+    if (st === 'SUBSCRIBED') onlStatus(ONL.ch && ONL.ch.kind === 'local' ? 'Lobby open (offline test mode — same browser only)' : 'Lobby open — share the passkey!');
+    else if (st === 'CHANNEL_ERROR' || st === 'TIMED_OUT') onlStatus('Could not reach the online service. Check your connection.', true);
+  });
+  onlUpdateLobbyUI();
+}
+function onlHostMsg(m) {
+  if (!m) return;
+  ONL.lastRx = Date.now();
+  if (m.t === 'join') {
+    if (ONL.peer && ONL.peer.id !== m.id) { onlSend({ t: 'full', to: m.id }); return; }
+    const first = !ONL.peer;
+    ONL.peer = { id: m.id, name: m.name };
+    onlSend({ t: 'welcome', to: m.id, host: onlName(), hid: ONL.myId, cfg: onlCfg() });
+    onlUpdateLobbyUI();
+    if (first) { onlStatus(`${m.name} joined!`); if (ONL.ranked) setTimeout(onlStartMatch, 700); }
+  } else if (m.t === 'in') {
+    if (game._onlineHost && game.keys) {
+      game.keys[controls.p2Up] = !!m.u; game.keys[controls.p2Down] = !!m.d; game.keys[controls.p2Charge] = !!m.c;
+    }
+  } else if (m.t === 'ev') {
+    if (!game._onlineHost || !game.running) return;
+    if (m.k === 'dash') executeDash(game.p2, m.dir < 0 ? -1 : 1);
+    if (m.k === 'release') tryChargeRelease(game.p2);
+  } else if (m.t === 'leave') onlPeerLeft();
+}
+function onlJoinClick() { onlJoin(document.getElementById('onl-code-in').value, false); }
+function onlJoin(code, ranked) {
+  code = (code || '').trim().toUpperCase();
+  if (code.length < 4) { onlStatus('Enter the full passkey.', true); return; }
+  onlLeave(true);
+  ONL.role = 'guest'; ONL.ranked = !!ranked; ONL.peer = null; ONL.code = code;
+  onlStatus('Connecting…');
+  ONL.ch = onlOpen('pongplus-lobby-' + code, onlGuestMsg, st => {
+    if (st === 'SUBSCRIBED') {
+      const t0 = Date.now();
+      clearInterval(ONL.joinTimer);
+      const attempt = () => {
+        if (ONL.peer) { clearInterval(ONL.joinTimer); return; }
+        if (Date.now() - t0 > 9000) { clearInterval(ONL.joinTimer); onlStatus('No lobby found with that passkey.', true); onlLeave(true); return; }
+        onlSend({ t: 'join', id: ONL.myId, name: onlName() });
+      };
+      attempt(); ONL.joinTimer = setInterval(attempt, 900);
+    } else if (st === 'CHANNEL_ERROR' || st === 'TIMED_OUT') onlStatus('Could not reach the online service.', true);
+  });
+}
+function onlGuestMsg(m) {
+  if (!m || (m.to && m.to !== ONL.myId)) return;
+  ONL.lastRx = Date.now();
+  if (m.t === 'welcome') { ONL.peer = { id: m.hid, name: m.host }; clearInterval(ONL.joinTimer); onlStatus(`Connected to ${m.host} — waiting for them to start…`); rkStatus(`Match found vs ${m.host}!`); }
+  else if (m.t === 'full') { onlStatus('That lobby is full.', true); onlLeave(true); }
+  else if (m.t === 'start') onlGuestStart(m);
+  else if (m.t === 's') onlApplyState(m);
+  else if (m.t === 'end') onlGuestEnd(m);
+  else if (m.t === 'leave') onlPeerLeft();
+}
+
+/* ── shared setup / teardown ── */
+function onlApplyCfg(cfg) {
+  if (!ONL.snap) ONL.snap = { s: Object.assign({}, settings), mode: game.mode, opp: game.opponent, sel: _selectedBot };
+  settings.physics = true; settings.winScore = cfg.win; settings.arena = cfg.arena; settings.theme = cfg.theme || settings.theme;
+  settings.ballSpeed = 'normal'; settings.orbRate = 'normal'; settings.draftInterval = 25; settings.bigBall = false;
+  settings.infiniteStamina = false; settings.infinitePowerups = false; settings.customLoadout = false;
+  BALL_R = 8;
+  game.mode = 'classic'; game.opponent = '2p'; game._tmtGame = false; game._dailyChallenge = false;
+  game._ranked = !!cfg.ranked; game._rankedBot = false;
+}
+function onlRestore() {
+  if (ONL.snap) { Object.assign(settings, ONL.snap.s); game.mode = ONL.snap.mode; game.opponent = ONL.snap.opp; _selectedBot = ONL.snap.sel; BALL_R = settings.bigBall ? 14 : 8; ONL.snap = null; }
+  game._onlineHost = false; game._onlineGuest = false; game._ranked = false; game._rankedBot = false;
+}
+function onlTimersOff() { clearInterval(ONL.stTimer); clearInterval(ONL.hbTimer); clearInterval(ONL.wdTimer); clearInterval(ONL.joinTimer); ONL.stTimer = ONL.hbTimer = ONL.wdTimer = ONL.joinTimer = null; }
+
+function onlLeave(keepUI) {
+  const wasMatch = ONL.active && !ONL.finished;
+  if (wasMatch && game._ranked) rkApplyLoss(!!game._rankedBot);
+  if (ONL.ch) { const c = ONL.ch; try { if (ONL.peer || ONL.active) c.send({ t: 'leave', id: ONL.myId }); } catch(e) {} setTimeout(() => c.close(), 200); ONL.ch = null; }
+  rkStopQueue();
+  onlTimersOff();
+  ONL.active = false; ONL.finished = false; ONL.peer = null; ONL.role = null; ONL.matching = false;
+  onlRestore();
+  if (!keepUI) {
+    const cb = document.getElementById('onl-code-box'); if (cb) cb.style.display = 'none';
+    const cr = document.getElementById('onl-create-btn'); if (cr) cr.textContent = 'CREATE LOBBY';
+    onlStatus('');
+  }
+}
+function onlPeerLeft() {
+  if (ONL.active && !ONL.finished) {
+    ONL.finished = true;
+    if (ONL.role === 'host') { game._onlineHost = true; endGame('p1'); }
+    else onlGuestEnd({ winner: 'p2', s1: game.p1.score, s2: game.p2.score, forfeit: 1 });
+    econToast('Your opponent left — you win!', 2500);
+  } else if (!ONL.active) { ONL.peer = null; onlUpdateLobbyUI(); onlStatus('The other player left the lobby.'); }
+}
+
+/* ── HOST ── */
+function onlStartMatch() {
+  if (ONL.role !== 'host' || !ONL.peer) return;
+  const cfg = onlCfg();
+  onlApplyCfg(cfg);
+  onlSend({ t: 'start', cfg, hn: onlName() });
+  game._onlineHost = true; game._onlineGuest = false;
+  ONL.finished = false; ONL.active = true; ONL.lastRx = Date.now(); ONL.seq = 0;
+  startGame();
+  game.p1.name = onlName().toUpperCase(); game.p2.name = ONL.peer.name.toUpperCase();
+  clearInterval(ONL.stTimer); ONL.stTimer = setInterval(onlHostBroadcast, 33);
+  clearInterval(ONL.wdTimer); ONL.wdTimer = setInterval(() => { if (ONL.active && !ONL.finished && Date.now() - ONL.lastRx > 9000) onlPeerLeft(); }, 1000);
+}
+function onlPack(p) { return [+p.y.toFixed(1), +p.height.toFixed(1), p.score, Math.round(p.stamina), +p.chargeLevel.toFixed(2), p.charging ? 1 : 0, p.chargeCooldown > 0 ? 1 : 0, p.frozenFor > 0 ? 1 : 0, +(p.squish || 0).toFixed(2)]; }
+function onlHostBroadcast() {
+  if (!game._onlineHost || !game.balls) return;
+  onlSend({ t: 's', n: ++ONL.seq, a: onlPack(game.p1), b: onlPack(game.p2),
+    k: game.balls.filter(b => !b._isRicochet).map(b => [+b.x.toFixed(1), +b.y.toFixed(1), +b.vx.toFixed(2), +b.vy.toFixed(2), +b.spin.toFixed(2), b.ghostTimer > 0 ? 1 : 0]),
+    o: (game.obstacles || []).map(o => [Math.round(o.x), Math.round(o.y)]), r: game.rallyCount || 0, run: game.running ? 1 : 0 });
+}
+function onlHostEnded(winner) {
+  if (ONL.finished && !ONL.active) return;
+  ONL.finished = true;
+  onlSend({ t: 'end', winner, s1: game.p1.score, s2: game.p2.score });
+  clearInterval(ONL.stTimer); ONL.stTimer = null;
+}
+function onlRematch() {
+  if (ONL.role !== 'host') { econToast('Waiting for the host to start a rematch…', 2000); return; }
+  onlStartMatch();
+}
+
+/* ── GUEST ── */
+function onlGuestStart(m) {
+  onlApplyCfg(m.cfg);
+  if (!ONL.peer) ONL.peer = { id: 'host', name: m.hn };
+  game._onlineGuest = true; game._onlineHost = false;
+  ONL.finished = false; ONL.active = true; ONL.lastRx = Date.now();
+  startGame();
+  game.p1.name = (m.hn || 'HOST').toUpperCase(); game.p2.name = onlName().toUpperCase() + ' (YOU)';
+  clearInterval(ONL.hbTimer);
+  ONL.hbTimer = setInterval(() => { if (game._onlineGuest && game.keys) onlSend({ t: 'in', u: game.keys[controls.p1Up] ? 1 : 0, d: game.keys[controls.p1Down] ? 1 : 0, c: game.keys[controls.p1Charge] ? 1 : 0 }); }, 40);
+  clearInterval(ONL.wdTimer); ONL.wdTimer = setInterval(() => { if (ONL.active && !ONL.finished && Date.now() - ONL.lastRx > 9000) onlPeerLeft(); }, 1000);
+}
+function onlGuestGoal(side) {
+  audio.score(); triggerShake(10);
+  const p = side === 'p1' ? game.p1 : game.p2;
+  game.scoreFlash[side] = 1; game.flashColor = p.color; game.flashAlpha = 0.3;
+  game.goalText = { text: 'GOAL!', color: p.color, timer: 1.5 };
+  spawnParticles(side === 'p1' ? 40 : W - 40, CY, p.color, 60, true);
+}
+function onlApplyState(m) {
+  if (!game._onlineGuest || !game.p1 || !game.balls) return;
+  if (m.n && m.n < (ONL._lastN || 0) - 50) return;
+  ONL._lastN = m.n;
+  const set = (p, a, side) => {
+    if (a[2] > p.score) { p.score = a[2]; onlGuestGoal(side); } else p.score = a[2];
+    p.ty = a[0]; p.height = a[1]; p.stamina = a[3]; p.chargeLevel = a[4]; p.charging = !!a[5];
+    p.chargeCooldown = a[6] ? 1 : 0; p.frozenFor = a[7] ? 1 : 0; if (a[8] > (p.squish || 0)) p.squish = a[8];
+    if (p._init !== true) { p.y = a[0]; p._init = true; }
+  };
+  set(game.p1, m.a, 'p1'); set(game.p2, m.b, 'p2');
+  while (game.balls.length < m.k.length) game.balls.push(makeBall(1));
+  game.balls.length = m.k.length;
+  m.k.forEach((a, i) => {
+    const o = game.balls[i];
+    if (o._synced) {
+      if (Math.sign(a[2]) !== Math.sign(o.vx) && a[2] !== 0) { audio.hit(Math.hypot(a[2], a[3]), m.r || 0); game.rallyCount = m.r || 0; spawnParticles(a[0], a[1], '#ffffff', 8, false); }
+      else if (Math.sign(a[3]) !== Math.sign(o.vy) && a[3] !== 0) audio.wall();
+    }
+    o.x = a[0]; o.y = a[1]; o.vx = a[2]; o.vy = a[3]; o.spin = a[4]; o.ghostTimer = a[5] ? 2 : 0; o._synced = true;
+    o.speed = Math.hypot(a[2], a[3]);
+    o.trail.push({ x: o.x, y: o.y, speed: o.speed }); if (o.trail.length > 20) o.trail.shift();
+  });
+  (game.obstacles || []).forEach((o, i) => { if (m.o && m.o[i]) { o.x = m.o[i][0]; o.y = m.o[i][1]; } });
+  game.rallyCount = m.r || 0;
+}
+function onlGuestUpdate(dt) {
+  [game.p1, game.p2].forEach(p => { if (p.ty !== undefined) p.y += (p.ty - p.y) * Math.min(1, 0.45 * dt); if (p.squish > 0) p.squish = Math.max(0, p.squish - 0.01 * dt); });
+  game.balls.forEach(b => { b.x += b.vx * dt; b.y += b.vy * dt; if (b.y < BALL_R) { b.y = BALL_R; b.vy = Math.abs(b.vy); } else if (b.y > H - BALL_R) { b.y = H - BALL_R; b.vy = -Math.abs(b.vy); } });
+  for (const obs of (game.obstacles || [])) if (obs.type === 'circle') obs.angle = (obs.angle || 0) + 0.025 * dt;
+  if (game.goalText && game.goalText.timer > 0) game.goalText.timer -= dt / 60;
+  updateParticles(dt); updateShake(dt);
+  if (game.flashAlpha > 0) game.flashAlpha -= 0.025 * dt;
+  game.scoreFlash.p1 = Math.max(0, game.scoreFlash.p1 - 0.05 * dt);
+  game.scoreFlash.p2 = Math.max(0, game.scoreFlash.p2 - 0.05 * dt);
+}
+function onlGuestEnd(m) {
+  if (ONL.finished && !m.forfeit) return;
+  ONL.finished = true;
+  clearInterval(ONL.hbTimer); ONL.hbTimer = null;
+  // become "player 1" locally so the normal results / stats flow credits the right person
+  const hostP = game.p1, guestP = game.p2;
+  hostP.score = m.s1; guestP.score = m.s2;
+  game.p1 = guestP; game.p2 = hostP;
+  game.maxRallyThisGame = Math.max(game.maxRallyThisGame || 0, game.rallyCount || 0);
+  game._onlineGuest = false;      // let endGame run as a normal local game
+  const guestWon = m.winner === 'p2';
+  endGame(guestWon ? 'p1' : 'p2');
+  game._onlineGuest = false;
+}
+
+/* ── nav / gameover wiring ── */
+function onlNav(id) {
+  if (id === 'online') {
+    const sel = document.getElementById('onl-arena');
+    sel.innerHTML = ownedArenaList().map(a => `<option value="${a}">${ARENA_DEFS.find(d => d.id === a).name}</option>`).join('');
+    sel.value = ONL.arenaSel = ownedArenaList().includes(ONL.arenaSel) ? ONL.arenaSel : 'classic';
+    if (!ONL.role) onlStatus('');
+  }
+  if (id === 'ranked') rkRender();
+  if (id === 'menu') {
+    if (ONL.role || ONL.active || ONL.qch || game._onlineHost || game._onlineGuest || game._ranked) onlLeave(false);
+  }
+  if (id === 'gameover') {
+    const online = !!(ONL.role === 'host' || ONL.role === 'guest') && !game._rankedBot;
+    const btns = document.querySelectorAll('#screen-gameover .go-btn');
+    btns.forEach(b => {
+      const t = b.textContent.trim();
+      if (!online) { b.style.display = ''; if (t === 'REMATCH') b.onclick = rematch; return; }
+      if (t === 'REMATCH') { b.style.display = ''; b.onclick = onlRematch; b.textContent = ONL.role === 'host' ? 'REMATCH' : 'REMATCH (host starts)'; }
+      else if (t === 'MAIN MENU') b.style.display = '';
+      else b.style.display = 'none';
+    });
+    if (!online) btns.forEach(b => { if (b.textContent.startsWith('REMATCH')) b.textContent = 'REMATCH'; });
+    if (online && _lastP1Won === false) {
+      const wd = document.getElementById('winner-display');
+      if (wd) wd.innerHTML = `<div style="font-size:28px;letter-spacing:4px">${(ONL.peer ? ONL.peer.name : 'OPPONENT').toUpperCase()} WINS</div>`;
+    }
+    const xp = document.getElementById('xp-gain-display');
+    if (xp && game._ranked && ONL.lastDelta != null) {
+      const info = getRankInfo(loadStats().rankXp || 0);
+      xp.innerHTML += `<div class="xp-gain-badge" style="margin-top:6px;color:${ONL.lastDelta >= 0 ? '#44ff99' : '#ff6666'}">🏅 Rank ${ONL.lastDelta >= 0 ? '+' : ''}${ONL.lastDelta}  ·  ${info.tier.icon} ${info.fullName}</div>`;
+    }
+  }
+}
+
+/* ════════════════════════════════════════════════════════════
+   RANKED
+════════════════════════════════════════════════════════════ */
+function rkStatus(t, bad) { const e = document.getElementById('rk-status'); if (e) { e.textContent = t; e.style.color = bad ? '#ff6666' : '#8ab'; } }
+function rkRender() {
+  const s = loadStats(), info = getRankInfo(s.rankXp || 0);
+  const pct = info.isMax ? 100 : Math.min(100, info.xpInTier / info.xpForNext * 100);
+  const nextT = RANK_TIERS[RANK_TIERS.indexOf(info.tier) + 1];
+  document.getElementById('rk-card').innerHTML = `<div style="font-size:54px;filter:drop-shadow(0 0 14px ${info.tier.color})">${info.tier.icon}</div>
+    <div style="flex:1;text-align:left"><div style="font-size:22px;font-weight:900;letter-spacing:3px;color:${info.tier.color}">${info.fullName.toUpperCase()}</div>
+    <div style="font-size:11px;color:#888;margin-top:2px">${s.rankXp || 0} RP${nextT ? ` · ${nextT.min - (s.rankXp || 0)} to ${nextT.name}${nextT.div ? ' ' + nextT.div : ''}` : ' · MAX RANK'}</div>
+    <div class="rk-bar"><div style="width:${pct}%"></div></div></div>
+    <div style="text-align:right;font-size:12px;color:#aaa;line-height:1.7"><span style="color:#44ff99">${s.rankedW || 0}</span> W · <span style="color:#ff6666">${s.rankedL || 0}</span> L</div>`;
+  const seen = new Set();
+  document.getElementById('rk-ladder').innerHTML = RANK_TIERS.filter(t => !seen.has(t.name) && seen.add(t.name)).map(t =>
+    `<span class="rank-pip" style="display:inline-block;margin:2px;border-color:${t.color}${t.name === info.tier.name ? 'ff' : '33'};color:${t.color};${t.name === info.tier.name ? 'background:' + t.color + '22' : ''}">${t.icon} ${t.name}</span>`).join('');
+  if (!ONL.qch) { document.getElementById('rk-find').style.display = ''; document.getElementById('rk-cancel').style.display = 'none'; document.getElementById('rk-bot').style.display = 'none'; rkStatus(_fbUser ? '' : '🔒 Sign in to an account to play ranked (Accounts button on the menu).'); }
+}
+function rkApplyDelta(win, diff, bot) {
+  const st = loadStats();
+  const d = win ? (bot ? 10 : 25 + Math.min(10, Math.max(0, diff - 3))) : (bot ? -6 : -15);
+  st.rankXp = Math.max(0, (st.rankXp || 0) + d);
+  if (win) st.rankedW = (st.rankedW || 0) + 1; else st.rankedL = (st.rankedL || 0) + 1;
+  saveStats(st);
+  ONL.lastDelta = d;
+  return d;
+}
+function rkApplyLoss(bot) { game._ranked = false; rkApplyDelta(false, 0, bot); econToast('Left a ranked match — counted as a loss', 2600); }
+// endGame hook: ranked result for the local player (applied to the stats object endGame is about to save)
+_gameFinishHooks.push((p1Won, st) => {
+  ONL.finished = true;
+  if (!game._ranked) return;
+  const bot = !!game._rankedBot;
+  const diff = Math.abs((game.p1.score || 0) - (game.p2.score || 0));
+  const d = p1Won ? (bot ? 10 : 25 + Math.min(10, Math.max(0, diff - 3))) : (bot ? -6 : -15);
+  st.rankXp = Math.max(0, (st.rankXp || 0) + d);
+  if (p1Won) st.rankedW = (st.rankedW || 0) + 1; else st.rankedL = (st.rankedL || 0) + 1;
+  ONL.lastDelta = d;
+});
+
+function rkFind() {
+  if (typeof _fbUser === 'undefined' || !_fbUser) { econToast('🔒 Ranked needs an account so your rank is saved.<br><span style="font-size:10px;color:#aaa">Use ACCOUNTS on the main menu.</span>', 3200); return; }
+  onlLeave(true);
+  ONL.role = 'queue'; ONL.ranked = true; ONL.waiting = {}; ONL.qT0 = Date.now(); ONL.matching = false;
+  document.getElementById('rk-find').style.display = 'none';
+  document.getElementById('rk-cancel').style.display = '';
+  rkStatus('Searching for an opponent…');
+  ONL.qch = onlOpen('pongplus-ranked-queue', rkQueueMsg, st => {
+    if (st === 'SUBSCRIBED') rkQueueLoop();
+    else if (st === 'CHANNEL_ERROR' || st === 'TIMED_OUT') rkStatus('Could not reach the online service.', true);
+  });
+}
+function rkQueueMsg(m) {
+  if (!m) return;
+  if (m.t === 'q' && m.id !== ONL.myId) ONL.waiting[m.id] = { id: m.id, t0: m.t0, name: m.name, seen: Date.now() };
+  else if (m.t === 'match' && m.guest === ONL.myId && !ONL.matching) { ONL.matching = true; rkStopQueue(); ONL.role = 'guest'; rkStatus(`Match found vs ${m.hname}! Connecting…`); onlJoin('RK' + m.host, true); }
+}
+function rkQueueLoop() {
+  clearInterval(ONL.qTimer);
+  ONL.qTimer = setInterval(() => {
+    if (!ONL.qch || ONL.matching) return;
+    ONL.qch.send({ t: 'q', id: ONL.myId, t0: ONL.qT0, name: onlName() });
+    const now = Date.now();
+    Object.keys(ONL.waiting).forEach(k => { if (now - ONL.waiting[k].seen > 3500) delete ONL.waiting[k]; });
+    const list = Object.values(ONL.waiting).concat([{ id: ONL.myId, t0: ONL.qT0, name: onlName() }]).sort((a, b) => a.t0 - b.t0 || (a.id < b.id ? -1 : 1));
+    const idx = list.findIndex(x => x.id === ONL.myId);
+    if (idx % 2 === 0 && list[idx + 1]) rkHostMatch(list[idx + 1]);
+    const el = Math.floor((now - ONL.qT0) / 1000);
+    rkStatus(`Searching for an opponent… ${el}s  ·  ${list.length - 1} other player${list.length === 2 ? '' : 's'} in queue`);
+    if (el >= 25) document.getElementById('rk-bot').style.display = '';
+  }, 800);
+}
+function rkHostMatch(partner) {
+  if (ONL.matching) return;
+  ONL.matching = true;
+  const qc = ONL.qch; clearInterval(ONL.qTimer);
+  ONL.role = 'host'; ONL.ranked = true; ONL.peer = null; ONL.code = 'RK' + ONL.myId;
+  rkStatus(`Match found vs ${partner.name}! Connecting…`);
+  ONL.ch = onlOpen('pongplus-lobby-' + ONL.code, onlHostMsg, st => {
+    if (st === 'SUBSCRIBED') {
+      let n = 0; const iv = setInterval(() => { qc.send({ t: 'match', host: ONL.myId, guest: partner.id, hname: onlName() }); if (++n > 6 || ONL.peer) { clearInterval(iv); setTimeout(() => { try { qc.close(); } catch(e) {} }, 300); } }, 500);
+    }
+  });
+  ONL.qch = null;
+  // if the opponent never connects, go back to searching
+  setTimeout(() => { if (ONL.role === 'host' && ONL.ranked && !ONL.peer && !ONL.active) { rkStatus('Opponent did not connect. Search again.', true); onlLeave(true); rkRender(); } }, 12000);
+}
+function rkStopQueue() {
+  clearInterval(ONL.qTimer); ONL.qTimer = null;
+  if (ONL.qch) { try { ONL.qch.close(); } catch(e) {} ONL.qch = null; }
+}
+function rkCancel() { onlLeave(true); rkStatus(''); rkRender(); }
+function rkBotMatch() {
+  onlLeave(true);
+  const info = getRankInfo(loadStats().rankXp || 0), ti = RANK_TIERS.indexOf(info.tier);
+  const id = ti < 3 ? 'bob' : ti < 6 ? 'greg' : ti < 9 ? 'zara' : ti < 12 ? 'cleo' : ti < 15 ? 'rex' : 'void';
+  ONL.role = 'bot';
+  onlApplyCfg({ win: 11, arena: 'classic', theme: settings.theme, ranked: true });
+  _selectedBot = BOTS.find(b => b.id === id); game.opponent = id; game._rankedBot = true;
+  ONL.active = true; ONL.finished = false;
+  startGame();
 }
 </script>
 
