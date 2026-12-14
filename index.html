@@ -1091,20 +1091,80 @@ function getActiveAccount() {
   return _fbUser ? { username: _fbUser.username, ...(_fbCache || {}) } : null;
 }
 
+/* Local mirror of the account's data: written on EVERY save, so nothing is lost if the
+   network write fails, the tab closes mid-save, or the server read fails on the next visit. */
+const BACKUP_PREFIX = 'pongplus_backup_';
+function readBackup(uid) { try { return JSON.parse(localStorage.getItem(BACKUP_PREFIX + uid)) || null; } catch(e) { return null; } }
+function writeBackup() {
+  if (!_fbUser || !_fbCache) return;
+  try { localStorage.setItem(BACKUP_PREFIX + _fbUser.id, JSON.stringify({ stats: _fbCache.stats, achievements: _fbCache.achievements, t: Date.now() })); } catch(e) {}
+}
+const _sleep = ms => new Promise(r => setTimeout(r, ms));
+let _loadingCache = null;
 async function loadUserCache(uid) {
   if (!_sb) return;
-  try {
-    const { data } = await _sb.from('profiles').select('*').eq('id', uid).single();
-    if (data) {
-      _fbCache = { username: data.username, stats: data.stats || {}, achievements: data.achievements || [] };
-      _fbUser.username = data.username;
-    } else {
-      _fbCache = { username: _fbUser?.username, stats: {}, achievements: [] };
+  if (_loadingCache) return _loadingCache;
+  _loadingCache = (async () => {
+    let data = null, failed = false;
+    for (let i = 0; i < 4; i++) {
+      try {
+        const r = await _sb.from('profiles').select('*').eq('id', uid).maybeSingle();
+        if (r.error) throw r.error;
+        data = r.data; failed = false; break;
+      } catch(e) { failed = true; await _sleep(700 * (i + 1)); }
     }
-  } catch(e) {
-    _fbCache = { username: _fbUser?.username, stats: {}, achievements: [] };
-  }
+    const bk = readBackup(uid);
+    const srvStats = (data && data.stats) || {}, srvAch = (data && data.achievements) || [];
+    let stats = srvStats, ach = srvAch, needPush = false;
+    if (bk) {
+      // newest write wins (stats carry a _t timestamp); achievements are merged
+      if (failed || (bk.stats && (bk.stats._t || 0) > (srvStats._t || 0))) { stats = bk.stats || srvStats; needPush = true; }
+      const merged = Array.from(new Set([...(srvAch || []), ...(bk.achievements || [])]));
+      if (merged.length !== srvAch.length) needPush = true;
+      ach = merged;
+    }
+    _fbCache = { username: (data && data.username) || _fbUser?.username, stats: stats || {}, achievements: ach || [] };
+    if (data && data.username && _fbUser) _fbUser.username = data.username;
+    // If the server could not be read we must NOT overwrite it with a blank/stale profile
+    _fbCache._unsafe = failed;
+    if (failed) setTimeout(() => { _loadingCache = null; loadUserCache(uid).then(() => { applyPrefs(); if (typeof refreshLevelPill === 'function') refreshLevelPill(); }); }, 6000);
+    adoptAccountLocals();
+    if (needPush && !failed) pushProfile();
+  })();
+  try { await _loadingCache; } finally { _loadingCache = null; }
 }
+// Bring account-held bits (daily quests, tutorial flag) into this browser
+function adoptAccountLocals() {
+  const s = _fbCache && _fbCache.stats; if (!s) return;
+  try {
+    if (s.dailyQuests && s.dailyQuests.day === getTodayKey()) localStorage.setItem(QUESTS_KEY, JSON.stringify(s.dailyQuests));
+    if (s.tutRewarded || s.tutDone) localStorage.setItem('pongplus_tut_done', '1');
+  } catch(e) {}
+}
+
+/* Serialised, retrying write to Supabase (latest state always wins) */
+let _syncBusy = false, _syncDirty = false, _syncTry = 0;
+function pushProfile() {
+  if (!_sb || !_fbUser || !_fbCache || _fbCache._unsafe) return;
+  _syncDirty = true;
+  if (_syncBusy) return;
+  (async () => {
+    _syncBusy = true;
+    while (_syncDirty && _sb && _fbUser && _fbCache && !_fbCache._unsafe) {
+      _syncDirty = false;
+      try {
+        const r = await _sb.from('profiles').update({ stats: _fbCache.stats, achievements: _fbCache.achievements }).eq('id', _fbUser.id);
+        if (r.error) throw r.error;
+        _syncTry = 0;
+      } catch(e) { _syncDirty = true; _syncTry++; await _sleep(Math.min(30000, 1500 * Math.pow(2, Math.min(_syncTry, 5)))); }
+    }
+    _syncBusy = false;
+  })();
+}
+window.addEventListener('pagehide', () => { writeBackup(); pushProfile(); });
+document.addEventListener('visibilitychange', () => { if (document.hidden) { writeBackup(); pushProfile(); } });
+// Safety net: re-push every 20s if anything is still pending
+setInterval(() => { if (_fbCache && !_fbCache._unsafe) pushProfile(); }, 20000);
 
 /* ════════════════════════════════════════════════════════════
    USERNAME VALIDATION
@@ -1359,13 +1419,19 @@ function updateMenuAccountIndicator() {
    AUTH STATE LISTENER (Supabase) — drives all screen navigation
 ════════════════════════════════════════════════════════════ */
 if (_sb) {
+  let _authUid = null;
   _sb.auth.onAuthStateChange(async (event, session) => {
     if (session?.user) {
       _fbUser = session.user;
+      // Token refreshes / tab re-focus fire this again: never reload data or yank the player to the menu mid-game
+      if (_authUid === session.user.id && _fbCache) return;
+      _authUid = session.user.id;
       await loadUserCache(session.user.id);
+      applyPrefs();
       updateMenuAccountIndicator();
       nav('menu');
     } else {
+      _authUid = null;
       _fbUser = null;
       _fbCache = null;
       populateLoginScreen();
@@ -1375,6 +1441,7 @@ if (_sb) {
 } else {
   nav('login');
 }
+window.addEventListener('load', () => { try { applyPrefs(); } catch(e) { console.warn('prefs', e); } });
 
 /* ════════════════════════════════════════════════════════════
    CREATE SCREEN BACK TRACKING
@@ -1681,6 +1748,17 @@ function opponentMult() {
   return (b && DIFF_MULT[b.diff]) || 4; // 2-player / unknown → medium
 }
 
+/* Match-length reward factor (Classic / Power-Up use the Win Score setting) */
+function matchLengthFactor() {
+  if (game.mode === 'multiball') return 1.3;
+  if (game.mode !== 'classic' && game.mode !== 'powerup') return 1;
+  const s = settings.winScore;
+  if (s <= 5)  return Math.max(0.5, 0.7 - (5 - s) * 0.1);   // 3→0.5, 5→0.7
+  if (s <= 11) return 0.7 + (s - 5) * 0.05;                  // 11→1.0
+  if (s <= 21) return 1 + (s - 11) * 0.06;                   // 21→1.6
+  return 1.6;
+}
+
 function getRankInfo(rankXp) {
   let idx = 0;
   for (let i = 0; i < RANK_TIERS.length; i++) {
@@ -1896,9 +1974,10 @@ function loadStats() {
   catch(e) { return { ...DEFAULT_STATS }; }
 }
 function saveStats(s) {
-  if (_fbCache) _fbCache.stats = s;
-  if (_sb && _fbUser) {
-    _sb.from('profiles').update({ stats: s }).eq('id', _fbUser.id).then(() => {});
+  s._t = Date.now();
+  try { const dq = localStorage.getItem(QUESTS_KEY); if (dq) s.dailyQuests = JSON.parse(dq); } catch(e) {}
+  if (_fbCache) {
+    _fbCache.stats = s; writeBackup(); pushProfile();
   } else { try { localStorage.setItem(STATS_KEY, JSON.stringify(s)); } catch(e) {} }
 }
 function loadAch() {
@@ -1907,11 +1986,46 @@ function loadAch() {
   catch(e) { return []; }
 }
 function saveAch(a) {
-  if (_fbCache) _fbCache.achievements = a;
-  if (_sb && _fbUser) {
-    _sb.from('profiles').update({ achievements: a }).eq('id', _fbUser.id).then(() => {});
-  } else { try { localStorage.setItem(ACH_KEY, JSON.stringify(a)); } catch(e) {} }
+  if (_fbCache) { _fbCache.achievements = a; writeBackup(); pushProfile(); }
+  else { try { localStorage.setItem(ACH_KEY, JSON.stringify(a)); } catch(e) {} }
 }
+
+/* ── Preferences (settings, controls, bot, volumes) saved with the account ── */
+const PREF_SKIP = ['infiniteStamina','infinitePowerups','bigBall']; // cheat-style options reset each visit
+const PREF_LOCAL = 'pongplus_prefs_v1';
+function collectPrefs() {
+  const sset = {}; Object.keys(settings).forEach(k => { if (!PREF_SKIP.includes(k)) sset[k] = settings[k]; });
+  return { settings: sset, controls: { ...controls }, bot: _selectedBot ? _selectedBot.id : null,
+           music: safeLocalGet('pongplus_music_vol'), sfx: safeLocalGet('pongplus_sfx_vol') };
+}
+function applyPrefs() {
+  let pr = null;
+  const s = _fbCache && _fbCache.stats;
+  if (s && s.prefs) pr = s.prefs;
+  else { try { pr = JSON.parse(localStorage.getItem(PREF_LOCAL)); } catch(e) {} }
+  if (!pr) return;
+  if (pr.settings) Object.keys(pr.settings).forEach(k => { if (k in settings && !PREF_SKIP.includes(k) && typeof pr.settings[k] === typeof settings[k]) settings[k] = pr.settings[k]; });
+  if (pr.controls) Object.keys(pr.controls).forEach(k => { if (k in controls && typeof pr.controls[k] === 'string') controls[k] = pr.controls[k]; });
+  if (pr.bot && typeof BOTS !== 'undefined') { const b = BOTS.find(x => x.id === pr.bot); if (b) { _selectedBot = b; if (game.opponent !== '2p') game.opponent = b.id; } }
+  if (pr.music != null) safeLocalSet('pongplus_music_vol', pr.music);
+  if (pr.sfx != null) safeLocalSet('pongplus_sfx_vol', pr.sfx);
+  try { const ms = document.getElementById('music-vol-slider'); if (ms && pr.music != null) { ms.value = pr.music; document.getElementById('music-vol-label').textContent = pr.music + '%'; if (music._audio) music._audio.volume = pr.music / 100 * 0.22; } } catch(e) {}
+  BALL_R = settings.bigBall ? 14 : 8;
+  _lastPrefJson = JSON.stringify(collectPrefs());
+  try { renderSettingsScreen(); } catch(e) {}
+}
+let _lastPrefJson = '';
+setInterval(() => {
+  // don't capture temporary settings (random mode / tutorial / online)
+  if (typeof _randSnap !== 'undefined' && _randSnap) return;
+  if (typeof T2 !== 'undefined' && T2.on) return;
+  if (typeof ONL !== 'undefined' && ONL.snap) return;
+  const pr = collectPrefs(), j = JSON.stringify(pr);
+  if (j === _lastPrefJson) return;
+  _lastPrefJson = j;
+  try { localStorage.setItem(PREF_LOCAL, j); } catch(e) {}
+  if (_fbCache && !_fbCache._unsafe) { const st = loadStats(); st.prefs = pr; saveStats(st); }
+}, 2000);
 
 function unlockAch(id) {
   const list = loadAch();
@@ -2082,9 +2196,7 @@ function clearStats() {
   localStorage.removeItem(STATS_KEY);
   localStorage.removeItem(ACH_KEY);
   if (_fbCache) { _fbCache.stats = { ...DEFAULT_STATS }; _fbCache.achievements = []; }
-  if (_sb && _fbUser) {
-    _sb.from('profiles').update({ stats: { ...DEFAULT_STATS }, achievements: [] }).eq('id', _fbUser.id).then(() => {});
-  }
+  if (_fbCache) { writeBackup(); pushProfile(); }
   renderStatsScreen();
 }
 
@@ -4164,6 +4276,66 @@ function handleScore(side) {
   }, 500);
 }
 
+/* ═══ Game-winning point: replay the last moments in slow motion, then a huge explosion ═══ */
+function startFinisher(winner) {
+  if (game._tutorial || game._onlineGuest || game._finisher || game.paused) return false;
+  let src = null;
+  game.balls.forEach(b => { if (!b._isRicochet && (!src || Math.abs(b.x - CX) > Math.abs(src.x - CX))) src = b; });
+  const hist = src && src._history ? src._history.slice(-12).map(h => ({ x:h.x, y:h.y })) : [];
+  const exX = src ? (src.x > CX ? W - 14 : 14) : (winner === 'p1' ? W - 14 : 14);
+  const exY = src ? Math.max(40, Math.min(H - 40, src.y)) : CY;
+  if (hist.length) hist.push({ x: exX, y: exY });
+  const replay = hist.length >= 5;
+  const R = replay ? 110 : 0;
+  game._finisher = { f:0, hist, winner, color: game[winner].color, ex:exX, ey:exY, R, END:R + 110, exploded:false, burst:0, flash:0 };
+  game.goalText = null; game.hitStopFrames = 0; game.slowMo = 0;
+  game.balls = replay ? [{ x:hist[0].x, y:hist[0].y, vx:0, vy:0, spin:0, trail:[], ghostTimer:0, slowTimer:0, wallBounces:0, speed:8, _lastHitter:null, _history:[] }] : [];
+  return true;
+}
+function finisherExplode(F) {
+  F.exploded = true; F.flash = 1;
+  game.balls = [];
+  [F.color, '#ffffff', '#ffe066', '#ff8a00'].forEach((c, i) => setTimeout(() => { if (game._finisher) spawnParticles(F.ex, F.ey, c, 70, true); }, i * 60));
+  spawnParticles(F.ex, F.ey, '#ffffff', 90, true);
+  for (let i = 0; i < 4; i++) setTimeout(() => { if (game.shockwaves && game._finisher) game.shockwaves.push({ x:F.ex, y:F.ey, r:8, maxR:520 + i * 140, color:i % 2 ? '#ffffff' : F.color, life:1, speed:9 + i * 3 }); }, i * 90);
+  triggerShake(38); audio.score(); if (typeof musicGoalSpike === 'function') musicGoalSpike();
+  game.hitStopFrames = 7;
+}
+function finisherStep(dt) {
+  const F = game._finisher; F.f += dt;
+  if (!F.exploded) {
+    if (F.f < F.R) {
+      const k = (F.f / F.R) * (F.hist.length - 1), i = Math.floor(k), fr = k - i;
+      const a = F.hist[i], b = F.hist[Math.min(i + 1, F.hist.length - 1)], ball = game.balls[0];
+      if (ball) { ball.x = a.x + (b.x - a.x) * fr; ball.y = a.y + (b.y - a.y) * fr; ball.trail.push({ x:ball.x, y:ball.y, speed:9 }); if (ball.trail.length > 26) ball.trail.shift(); }
+    } else finisherExplode(F);
+  } else {
+    F.flash = Math.max(0, F.flash - 0.045 * dt);
+    if (F.burst < 3 && F.f > F.R + 14 + F.burst * 14) { F.burst++; spawnParticles(F.ex + (Math.random() - .5) * 120, F.ey + (Math.random() - .5) * 160, F.burst % 2 ? F.color : '#ffe066', 45, true); triggerShake(14); }
+  }
+  updateParticles(dt); updateShake(dt);
+  if (F.f >= F.END) { game._finisher = null; endGame(F.winner); }
+}
+function drawFinisherOverlay() {
+  const F = game._finisher; if (!F) return;
+  ctx.save();
+  if (!F.exploded) {
+    const g = ctx.createRadialGradient(CX, CY, 120, CX, CY, 520); g.addColorStop(0, 'rgba(0,0,0,0)'); g.addColorStop(1, 'rgba(0,0,0,0.65)');
+    ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+    const bar = Math.min(34, F.f * 1.6); ctx.fillStyle = '#000'; ctx.fillRect(0, 0, W, bar); ctx.fillRect(0, H - bar, W, bar);
+    if (Math.floor(F.f / 14) % 2 === 0) { ctx.fillStyle = '#ffffff'; ctx.font = 'bold 16px monospace'; ctx.textAlign = 'left'; ctx.fillText('⏪ REPLAY  ·  SLOW', 24, 24); }
+  } else {
+    if (F.flash > 0) { ctx.globalAlpha = Math.min(1, F.flash * 1.1); ctx.fillStyle = '#ffffff'; ctx.fillRect(0, 0, W, H); ctx.globalAlpha = 1; }
+    const prog = Math.min(1, (F.f - F.R) / 22), sc = prog < 1 ? 0.2 + prog * 1.15 : 1.35 - Math.min(0.35, (F.f - F.R - 22) / 40);
+    ctx.translate(CX, CY - 10); ctx.scale(sc, sc); ctx.globalAlpha = Math.min(1, prog * 2);
+    ctx.shadowBlur = 90; ctx.shadowColor = F.color; ctx.fillStyle = F.color; ctx.strokeStyle = '#fff'; ctx.lineWidth = 3;
+    ctx.font = 'bold 92px monospace'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.fillText('GAME!', 0, 0); ctx.strokeText('GAME!', 0, 0);
+  }
+  ctx.restore();
+}
+document.addEventListener('keydown', e => { if (game._finisher && (e.code === 'Space' || e.code === 'Enter')) game._finisher.f = game._finisher.END; });
+
 function checkWin() {
   let winner = null;
   const mbWin = game.mode === 'multiball' ? 30 : settings.winScore;
@@ -4179,7 +4351,7 @@ function checkWin() {
     if (game.p1.lives <= 0) winner = 'p2';
     if (game.p2.lives <= 0) winner = 'p1';
   }
-  if (winner) { endGame(winner); return true; }
+  if (winner) { if (!startFinisher(winner)) endGame(winner); return true; }
   return false;
 }
 
@@ -4220,9 +4392,12 @@ function endGame(winner) {
     xpGained    += p1Won ? M * 20 : M * 4;             // win 60/80/100/200, loss 12/16/20/40
     coinsGained += p1Won ? M * 5  : Math.ceil(M * 1.25);  // win 15/20/25/50, loss 4/5/7/13
     xpGained    += (game.p1.score || 0) * M;           // per point scored
-    xpGained    += game.newAchievements.length * 50;
     if (p1Won && game.p2.score === 0) { xpGained += M * 15; coinsGained += M * 5; } // perfect bonus
     if (game.mode === 'survival') xpGained += 30;
+    // Longer matches pay more: first-to-5 ×0.7, 11 ×1, 21 ×1.6 (other lengths interpolate)
+    game._lenFactor = matchLengthFactor();
+    xpGained = Math.round(xpGained * game._lenFactor); coinsGained = Math.round(coinsGained * game._lenFactor);
+    xpGained += game.newAchievements.length * 50;   // achievement bonus isn't scaled
     const _oldXp = st.xp || 0;
     st.xp    = _oldXp + xpGained;
     game._lvlUps = (typeof levelUpCheck === 'function') ? levelUpCheck(st, _oldXp, st.xp) : [];
@@ -4360,7 +4535,7 @@ function endGame(winner) {
       const achsAfter   = loadAch();
       const titlesAfter = getUnlockedTitles(st, achsAfter);
       // Build a quick display of how many titles are now unlocked
-      xpEl.innerHTML = `<div class="xp-gain-badge">+${xpGained} XP  ·  <span style="color:#ffe066">🪙 +${coinsGained} coins</span></div>` + ((game._lvlUps && game._lvlUps.length) ? `<div class="xp-gain-badge" style="color:#44ff99;margin-top:4px">⬆️ LEVEL ${game._lvlUps[game._lvlUps.length-1].level}! ${game._lvlUps.map(u => u.text).join(' · ')}</div>` : '');
+      xpEl.innerHTML = `<div class="xp-gain-badge">+${xpGained} XP  ·  <span style="color:#ffe066">🪙 +${coinsGained} coins</span>${game._lenFactor && game._lenFactor !== 1 ? `  ·  <span style="color:#88aaff">match length ×${game._lenFactor.toFixed(2)}</span>` : ''}</div>` + ((game._lvlUps && game._lvlUps.length) ? `<div class="xp-gain-badge" style="color:#44ff99;margin-top:4px">⬆️ LEVEL ${game._lvlUps[game._lvlUps.length-1].level}! ${game._lvlUps.map(u => u.text).join(' · ')}</div>` : '');
     } else {
       xpEl.innerHTML = `<div class="xp-gain-badge" style="color:#555">No XP earned (Extra Options active)</div>`;
     }
@@ -4456,7 +4631,7 @@ function startGame() {
   game._maxDeficit_p1 = 0; game._maxDeficit_p2 = 0;
   game.timeLeft = 60; game.flashAlpha = 0; game.flashColor = null;
   game.scoreFlash = { p1:0, p2:0 };
-  game.goalText = null;
+  game.goalText = null; game._finisher = null;
   game.draftInterval = settings.draftInterval;
   game.draftTimer = game.draftInterval;
   game.draftPending = false;
@@ -4630,6 +4805,7 @@ document.addEventListener('keyup', e => {
 function update(dt) {
   if (!game.running) return;
   if (game._onlineGuest) { if (typeof onlGuestUpdate === 'function') onlGuestUpdate(dt); return; }
+  if (game._finisher) { finisherStep(dt); return; }
 
   // Draft timer — marks draft as pending; it fires after next point, not mid-rally
   if (game.mode === 'powerup' && settings.puVariant === 'draft' && !game.draftPending) {
@@ -5384,6 +5560,8 @@ function drawHUD(ts) {
     ctx.shadowBlur = 0;
     ctx.restore();
   }
+
+  drawFinisherOverlay();
 
   // Goal text animation — dramatic bounce-in with glow rings
   if (game.goalText && game.goalText.timer > 0) {
