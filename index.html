@@ -1773,6 +1773,7 @@ const RANK_TIERS = [
 ];
 
 /* Difficulty → reward multiplier (easy:medium:hard:impossible = 3:4:5:10) */
+function botAvatar(b, px) { return `<img src="assets/bot_${b.id}.png" alt="${b.name}" style="width:${px}px;height:${px}px;object-fit:contain" onerror="this.replaceWith(document.createTextNode('${b.emoji}'))">`; }
 const DIFF_MULT = { easy:3, medium:4, hard:5, god:10 };
 function diffLabel(d) { return d === 'god' ? 'impossible' : d; }
 function opponentMult() {
@@ -2357,7 +2358,7 @@ function renderModeBotGrid() {
   if (!grid) return;
   grid.innerHTML = BOTS.map(b => `
     <div class="bot-card ${_selectedBot && b.id === _selectedBot.id ? 'bot-selected' : ''}" onclick="selectModeBot('${b.id}')">
-      <div style="font-size:24px">${b.emoji}</div>
+      <div style="font-size:24px;height:38px;display:flex;align-items:center;justify-content:center">${botAvatar(b,38)}</div>
       <div style="font-size:10px;font-weight:800;letter-spacing:1px;color:${_selectedBot && b.id===_selectedBot.id?'#00ffff':'#aaa'};margin:3px 0">${b.name.toUpperCase()}</div>
       <div style="font-size:8px;color:#555;letter-spacing:1px;text-transform:uppercase">${diffLabel(b.diff)} · ×${DIFF_MULT[b.diff]||4}</div>
     </div>
@@ -6304,7 +6305,7 @@ function renderBotRoster() {
   if (!_selectedBot) _selectedBot = BOTS[0];
   grid.innerHTML = BOTS.map(b => `
     <div class="bot-card ${b.id === _selectedBot.id ? 'bot-selected' : ''}" onclick="selectBot('${b.id}')">
-      <div style="font-size:28px">${b.emoji}</div>
+      <div style="font-size:28px;height:46px;display:flex;align-items:center;justify-content:center">${botAvatar(b,46)}</div>
       <div style="font-size:11px;font-weight:800;letter-spacing:2px;color:${b.id===_selectedBot.id?'#00ffff':'#aaa'};margin:4px 0">${b.name.toUpperCase()}</div>
       <div style="font-size:9px;color:#555;letter-spacing:1px;text-transform:uppercase">${diffLabel(b.diff)} · ×${DIFF_MULT[b.diff]||4}</div>
     </div>
