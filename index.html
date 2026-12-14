@@ -3372,12 +3372,14 @@ const DRAFT_CARDS = [
   { id:'sapper',      rarity:'common',    icon:'✂️', name:'Sapper',        desc:"Shrink opponent's paddle by 18% per stack" },
   // ── UNCOMMON ──
   { id:'frenzy',      rarity:'uncommon',  icon:'⚡', name:'Frenzy',        desc:'Stamina recharges 70% faster + 30% more capacity per stack' },
+  { id:'secondwind',  rarity:'uncommon',  icon:'🌬️', name:'Second Wind',   desc:'After you concede a point your stamina, dash and charge instantly refresh' },
   { id:'blinder',     rarity:'uncommon',  icon:'👻', name:'Phantom Hit',   desc:'Ball vanishes after your hit — 1.5/2.5/3.5s duration, more opacity per stack' },
   { id:'heavyhitter', rarity:'uncommon',  icon:'🏋️', name:'Curveball',     desc:'Your hits curve the ball — more stacks = wilder curves' },
   // ── RARE ──
   { id:'timewarp',    rarity:'rare',      icon:'⏳', name:'Time Warp',     desc:'Ball slows to half-speed for 2–2.5s. Each stack widens the random range' },
   { id:'overcharge',  rarity:'rare',      icon:'💥', name:'Overcharge',    desc:'Charge shots 50% stronger, cooldown 25% shorter' },
   { id:'deepfreeze',  rarity:'rare',      icon:'🧊', name:'Deep Freeze',   desc:'20/25/30% chance to freeze opponent 0.7/0.9/1.1s on each hit. Frozen paddles are then immune for 4s' },
+  { id:'ironwall',    rarity:'rare',      icon:'🛡️', name:'Iron Wall',     desc:'Immune to freezing. Sapper shrinks you half as much' },
   { id:'afterburn',   rarity:'rare',      icon:'🔥', name:'Afterburn',     desc:'Ball gains +25/30/35% speed on every wall bounce after your hit' },
   // ── EPIC ──
   { id:'ricochet',    rarity:'epic',      icon:'🌀', name:'Ricochet',      desc:'Your hit spawns ghost balls going the other way — 1/2/3 per stack' },
@@ -3434,7 +3436,7 @@ function recalcPaddleHeight() {
     const sappStacks   = getPlayerDraftStacks(opp, 'sapper');
     const gcStacks     = getPlayerDraftStacks(p, 'glasscannon');
     const gcShrink     = gcStacks === 1 ? 0.20 : gcStacks === 2 ? 0.35 : gcStacks === 3 ? 0.45 : 0;
-    p.height = PADDLE_H * (1 + bigStacks * 0.25) * (1 - sappStacks * 0.18) * (1 - gcShrink);
+    p.height = PADDLE_H * (1 + bigStacks * 0.25) * (1 - sappStacks * 0.18 * (getPlayerDraftStacks(p, 'ironwall') ? 0.5 : 1)) * (1 - gcShrink);
     p.height += p.randBigPaddle * PADDLE_H * 0.5;
     p.height = Math.max(24, p.height - p.randShrink * PADDLE_H * 0.3);
   });
@@ -3455,7 +3457,7 @@ function applyRandomPU(type, ball) {
   switch(type) {
     case 'bigPaddle': bene.randBigPaddle++; recalcPaddleHeight(); break;
     case 'shrink':    vic.randShrink++;     recalcPaddleHeight(); break;
-    case 'freeze':    if (!(vic.freezeImmune > 0)) { vic.frozenFor = 1.2; vic.freezeImmune = 5; } break;
+    case 'freeze':    if (!(vic.freezeImmune > 0) && !getPlayerDraftStacks(vic, 'ironwall')) { vic.frozenFor = 1.2; vic.freezeImmune = 5; } break;
     case 'ghostBall': bene.randGhostBall++; ball.ghostTimer = 2.5; break;
     case 'fastBall':  bene.randFastBall++;  ball.vx *= 1.6; ball.vy *= 1.4; clampSpeed(ball); break;
   }
@@ -3994,7 +3996,7 @@ function collideBallPaddle(ball, player, pX, isLeft) {
     const freezeOwner = ball._lastHitter;
     if (freezeOwner) {
       const fStacks = getPlayerDraftStacks(freezeOwner, 'deepfreeze');
-      if (fStacks > 0 && player.frozenFor <= 0 && !(player.freezeImmune > 0) && Math.random() < 0.20 + (fStacks - 1) * 0.05) {
+      if (fStacks > 0 && player.frozenFor <= 0 && !(player.freezeImmune > 0) && !getPlayerDraftStacks(player, 'ironwall') && Math.random() < 0.20 + (fStacks - 1) * 0.05) {
         player.frozenFor = 0.7 + (fStacks - 1) * 0.2; player.freezeImmune = player.frozenFor + 4;
         spawnParticles(player === game.p1 ? 26 : W-26, player.y, '#44aaff', 10, true);
       }
@@ -4081,7 +4083,7 @@ function collideBallPaddle(ball, player, pX, isLeft) {
     // Deep Freeze (nerfed): 20% base chance (+5%/stack), 0.7s (+0.2s/stack), 4s immunity afterwards
     const opp = player === game.p1 ? game.p2 : game.p1;
     const freezeStacks = getPlayerDraftStacks(player, 'deepfreeze');
-    if (freezeStacks > 0 && opp.frozenFor <= 0 && !(opp.freezeImmune > 0) && Math.random() < 0.20 + (freezeStacks - 1) * 0.05) {
+    if (freezeStacks > 0 && opp.frozenFor <= 0 && !(opp.freezeImmune > 0) && !getPlayerDraftStacks(opp, 'ironwall') && Math.random() < 0.20 + (freezeStacks - 1) * 0.05) {
       opp.frozenFor = 0.7 + (freezeStacks - 1) * 0.2; opp.freezeImmune = opp.frozenFor + 4;
       spawnParticles(opp === game.p1 ? 26 : W-26, opp.y, '#44aaff', 10, true);
     }
@@ -4295,6 +4297,9 @@ function handleScore(side) {
   game.p2.chargeLevel = 0; game.p2.charging = false;
   // NOTE: draftPowerups intentionally NOT cleared — they stack & persist
   recalcPaddleHeight();
+  // Second Wind: the player who just conceded gets a fresh start
+  { const conceder = side === 'left' ? game.p1 : game.p2;
+    if (getPlayerDraftStacks(conceder, 'secondwind')) { conceder.stamina = 100; conceder.dashCooldown = 0; conceder.chargeCooldown = 0; spawnParticles(conceder === game.p1 ? 30 : W - 30, CY, '#aaffee', 14, true); } }
 
   game.powerups = [];
   game.balls = [];
