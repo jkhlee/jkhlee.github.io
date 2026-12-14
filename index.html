@@ -32,6 +32,13 @@ body{background:radial-gradient(ellipse at center,#12122a 0%,#05050f 70%);color:
 .mbs{background:#ffffff06;border:1.5px solid #ffffff18;color:#999}
 .mbs:hover{border-color:#ffffff38;color:#ddd;background:#ffffff10;transform:translateY(-1px)}
 .menu-btn-icon{font-size:14px}
+.menu-mini-row{display:flex;gap:8px;width:100%;margin-top:8px}
+.menu-mini{flex:1;padding:9px 4px;border:1px solid #ffffff12;border-radius:4px;background:#ffffff05;color:#777;font-size:10px;font-weight:700;letter-spacing:1.5px;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:6px;transition:all .15s;text-transform:uppercase}
+.menu-mini:hover{border-color:#ffffff33;color:#ddd;background:#ffffff0d}
+#random-reveal{position:absolute;left:0;top:0;width:900px;height:580px;display:none;flex-direction:column;align-items:center;justify-content:center;gap:10px;background:#05050fee;z-index:30;pointer-events:none}
+#random-reveal.show{display:flex}
+#random-reveal .rr-title{font-size:13px;letter-spacing:6px;color:#ff9600}
+#random-reveal .rr-line{font-size:30px;font-weight:900;letter-spacing:4px;color:#00ffff;text-shadow:0 0 24px #00ffff88;min-height:38px}
 
 /* ── COMMON ── */
 .back-btn{position:absolute;top:18px;left:20px;background:transparent;border:1px solid #ffffff22;color:#777;padding:7px 14px;border-radius:3px;cursor:pointer;font-size:12px;letter-spacing:1px;transition:all .15s}
@@ -394,6 +401,13 @@ body{background:radial-gradient(ellipse at center,#12122a 0%,#05050f 70%);color:
     <span id="acc-indicator-name"></span>
     <button class="acc-switch-btn" onclick="nav('accounts')">ACCOUNTS</button>
   </div>
+  <div id="random-reveal">
+    <div class="rr-title">🎲 RANDOM MATCH</div>
+    <div class="rr-line" id="rr-mode"></div>
+    <div class="rr-line" id="rr-map" style="font-size:22px;color:#ff9600;text-shadow:0 0 20px #ff960088"></div>
+    <div class="rr-line" id="rr-rules" style="font-size:16px;color:#aaa;text-shadow:none"></div>
+    <div class="rr-line" id="rr-bot" style="font-size:14px;color:#777;text-shadow:none;letter-spacing:2px"></div>
+  </div>
   <div class="menu-content" style="width:100%;max-width:560px">
     <div class="title-main">PONG+</div>
     <div class="title-sub">Advanced Edition</div>
@@ -401,12 +415,14 @@ body{background:radial-gradient(ellipse at center,#12122a 0%,#05050f 70%);color:
       <button class="menu-btn mbp" onclick="nav('mode')" style="width:100%">▶ PLAY</button>
     </div>
     <div class="menu-btn-grid">
-      <button class="menu-btn mbs" onclick="quickPlay()"><span class="menu-btn-icon">⚡</span>QUICK PLAY</button>
+      <button class="menu-btn mbs" onclick="startRandomGame()" title="Random mode, map and rules — you only pick the bot"><span class="menu-btn-icon">🎲</span>RANDOM</button>
       <button class="menu-btn mbs" onclick="nav('tournament')"><span class="menu-btn-icon">🏆</span>TOURNAMENT</button>
-      <button class="menu-btn mbs" onclick="nav('stats')"><span class="menu-btn-icon">📊</span>STATS</button>
-      <button class="menu-btn mbs" onclick="nav('settings')"><span class="menu-btn-icon">⚙️</span>SETTINGS</button>
-      <button class="menu-btn mbs" onclick="startTutorial(true)" id="tut-menu-btn"><span class="menu-btn-icon">🎓</span>TUTORIAL</button>
-      <button class="menu-btn mbs" onclick="nav('howto')"><span class="menu-btn-icon">📖</span>HOW TO PLAY</button>
+    </div>
+    <div class="menu-mini-row">
+      <button class="menu-mini" onclick="nav('stats')"><span>📊</span>STATS</button>
+      <button class="menu-mini" onclick="nav('settings')"><span>⚙️</span>SETTINGS</button>
+      <button class="menu-mini" onclick="startTutorial(true)" id="tut-menu-btn"><span>🎓</span>TUTORIAL</button>
+      <button class="menu-mini" onclick="nav('howto')"><span>📖</span>HOW TO PLAY</button>
     </div>
   </div>
 </div>
@@ -457,6 +473,7 @@ body{background:radial-gradient(ellipse at center,#12122a 0%,#05050f 70%);color:
     <button class="opp-btn" data-opp="2p" onclick="selectOpp('2p')">LOCAL 2P</button>
   </div>
   <div id="mode-bot-grid" style="display:grid;grid-template-columns:repeat(6,1fr);gap:8px;width:100%;margin-top:4px"></div>
+  <div id="mode-bot-desc" style="font-size:11px;color:#8a8aa0;font-style:italic;text-align:center;line-height:1.5;min-height:34px;max-width:720px"></div>
   <div style="display:flex;gap:10px;align-items:center;justify-content:center;flex-shrink:0">
     <button class="start-btn" style="padding:12px 44px" onclick="startGame()">START GAME</button>
     <button class="start-btn" id="daily-challenge-btn" onclick="startDailyChallenge()" style="padding:14px 22px;background:linear-gradient(135deg,#ff960015,#ff960030);border:1.5px solid #ff960066;color:#ff9600;font-size:11px;letter-spacing:2px;box-shadow:none">📅 DAILY CHALLENGE</button>
@@ -1968,6 +1985,7 @@ function nav(screenId) {
     if (backBtn) backBtn.style.display = _createReturnScreen ? '' : 'none';
   }
 
+  if (['menu','mode','settings','stats','tournament'].includes(screenId) && typeof restoreRandomSettings === 'function') restoreRandomSettings();
   document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
   document.getElementById('screen-' + screenId).classList.add('active');
   if (typeof navExtensions === 'function') navExtensions(screenId);
@@ -2016,6 +2034,10 @@ function renderModeBotGrid() {
       <div style="font-size:8px;color:#555;letter-spacing:1px;text-transform:uppercase">${b.diff}</div>
     </div>
   `).join('');
+  const dEl = document.getElementById('mode-bot-desc');
+  if (dEl) dEl.innerHTML = _selectedBot
+    ? `<strong style="color:#00ffff;font-style:normal">${_selectedBot.emoji} ${_selectedBot.name}</strong> — ${_selectedBot.desc}`
+    : 'Local 2P: a friend plays on the same keyboard (arrow keys + Left Arrow to charge).';
 }
 
 function selectModeBot(id) {
@@ -2177,9 +2199,45 @@ function renderSettingsScreen() {
   updateExtraOptionsWarning();
 }
 
-function quickPlay() {
-  game._loadoutConfirmed = false;
-  startGame();
+const MODE_NAMES = { classic:'CLASSIC', survival:'SURVIVAL', timeattack:'TIME ATTACK', laststand:'LAST STAND', multiball:'MULTIBALL', powerup:'POWER-UP' };
+const BASE_ARENAS = ['classic','bumpers','gauntlet'];
+function getOwnedArenas() { return BASE_ARENAS.slice(); }
+function getArenaName(a) { return (a || 'classic').toUpperCase(); }
+
+let _randSnap = null, _randBusy = false;
+function restoreRandomSettings() {
+  if (!_randSnap) return;
+  Object.assign(settings, _randSnap.s);
+  game.mode = _randSnap.mode;
+  _randSnap = null;
+}
+function startRandomGame() {
+  if (_randBusy) return;
+  _randBusy = true;
+  const pick = a => a[Math.floor(Math.random() * a.length)];
+  if (!_randSnap) _randSnap = { s: { arena: settings.arena, theme: settings.theme, puVariant: settings.puVariant, winScore: settings.winScore }, mode: game.mode };
+  if (game.opponent !== '2p' && !_selectedBot) { _selectedBot = BOTS[0]; game.opponent = BOTS[0].id; }
+  const mode  = pick(Object.keys(MODE_NAMES));
+  const arena = pick(getOwnedArenas());
+  const theme = pick(['space','neon','retro','dark']);
+  const score = pick([5, 11, 21]);
+  game.mode = mode; settings.arena = arena; settings.theme = theme; settings.winScore = score;
+  settings.puVariant = (mode === 'powerup' && typeof draftUnlocked === 'function' && draftUnlocked()) ? pick(['draft','random']) : 'random';
+  const bot = game.opponent === '2p' ? 'LOCAL 2P' : (_selectedBot ? _selectedBot.name.toUpperCase() : game.opponent.toUpperCase());
+  const rr = document.getElementById('random-reveal');
+  const set = (id, t) => { document.getElementById(id).textContent = t; };
+  ['rr-mode','rr-map','rr-rules','rr-bot'].forEach(id => set(id, ''));
+  rr.classList.add('show');
+  let modeLabel = MODE_NAMES[mode];
+  if (mode === 'powerup') modeLabel += settings.puVariant === 'draft' ? ' · DRAFT' : ' · PICKUPS';
+  const steps = [
+    () => set('rr-mode', modeLabel),
+    () => set('rr-map', 'MAP: ' + getArenaName(arena)),
+    () => set('rr-rules', (mode === 'classic' ? 'FIRST TO ' + score + '  ·  ' : '') + theme.toUpperCase() + ' THEME'),
+    () => set('rr-bot', 'OPPONENT: ' + bot),
+  ];
+  steps.forEach((fn, i) => setTimeout(fn, 250 + i * 380));
+  setTimeout(() => { rr.classList.remove('show'); _randBusy = false; startGame(); }, 250 + steps.length * 380 + 350);
 }
 
 /* ════════════════════════════════════════════════════════════
@@ -4263,11 +4321,11 @@ document.addEventListener('keydown', e => {
   if (settings.physics && game.running && !game.paused && !game.draftActive && !e.repeat) {
     const now = Date.now();
     const DBL = 250;
-    if (e.code === 'KeyW') {
+    if (e.code === controls.p1Up) {
       if (now - game.p1.lastUpPress < DBL) executeDash(game.p1, -1);
       game.p1.lastUpPress = now;
     }
-    if (e.code === 'KeyS') {
+    if (e.code === controls.p1Down) {
       if (now - game.p1.lastDownPress < DBL) executeDash(game.p1, 1);
       game.p1.lastDownPress = now;
     }
