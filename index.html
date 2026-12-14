@@ -33,7 +33,39 @@ body{background:radial-gradient(ellipse at center,#12122a 0%,#05050f 70%);color:
 .mbs:hover{border-color:#ffffff38;color:#ddd;background:#ffffff10;transform:translateY(-1px)}
 .menu-btn-icon{font-size:14px}
 .menu-mini-row{display:flex;gap:8px;width:100%;margin-top:8px}
-.menu-mini{flex:1;padding:9px 4px;border:1px solid #ffffff12;border-radius:4px;background:#ffffff05;color:#777;font-size:10px;font-weight:700;letter-spacing:1.5px;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:6px;transition:all .15s;text-transform:uppercase}
+#menu-coins{position:absolute;top:16px;left:20px;z-index:5;padding:6px 12px;border:1px solid #ffe06655;border-radius:14px;background:#ffe06612;color:#ffe066;font-size:12px;font-weight:800;letter-spacing:1px;cursor:pointer}
+.menu-mini{flex:1;padding:7px 2px;border:1px solid #ffffff12;border-radius:4px;background:#ffffff05;color:#777;font-size:9px;font-weight:700;letter-spacing:1.2px;cursor:pointer;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;transition:all .15s;text-transform:uppercase}
+.menu-mini span{font-size:15px}
+/* ── Shop / Quests ── */
+.econ-head{display:flex;align-items:center;justify-content:center;gap:18px;width:100%;margin-top:34px}
+.econ-coins{font-size:15px;font-weight:800;color:#ffe066;letter-spacing:1px;padding:4px 14px;border:1px solid #ffe06655;border-radius:14px;background:#ffe06612}
+.econ-tabs{display:flex;gap:6px;margin:8px 0 6px;flex-shrink:0}
+.econ-tab{padding:7px 18px;border:1px solid #ffffff18;border-radius:3px;background:#ffffff06;color:#888;font-size:11px;font-weight:700;letter-spacing:2px;cursor:pointer}
+.econ-tab.on{border-color:#00ffff;color:#00ffff;background:#00ffff14}
+.econ-body{width:100%;flex:1;min-height:0;overflow-y:auto;padding:2px 4px 8px;text-align:left}
+.shop-grid{display:grid;grid-template-columns:repeat(5,1fr);gap:8px}
+.shop-item{background:#ffffff07;border:1px solid #ffffff14;border-radius:6px;padding:9px 6px 8px;text-align:center;display:flex;flex-direction:column;align-items:center;gap:3px;min-height:128px}
+.shop-item.eq{border-color:#00ffff88;background:#00ffff0d}
+.shop-item .si-name{font-size:11px;font-weight:800;letter-spacing:1px;color:#ddd}
+.shop-item .si-desc{font-size:8.5px;color:#777;line-height:1.35;flex:1}
+.shop-prev{height:44px;display:flex;align-items:center;justify-content:center;width:100%}
+.shop-btn{margin-top:2px;padding:5px 10px;border-radius:3px;font-size:10px;font-weight:800;letter-spacing:1px;cursor:pointer;border:1px solid #ffe06699;background:#ffe06614;color:#ffe066;width:90%}
+.shop-btn.own{border-color:#ffffff33;color:#aaa;background:#ffffff0a}
+.shop-btn.eqd{border-color:#00ffff;color:#00ffff;background:#00ffff14;cursor:default}
+.shop-btn.cant{opacity:.45}
+.shop-btn.confirm{border-color:#ff9600;color:#ff9600;background:#ff960022}
+.shop-sub{font-size:10px;letter-spacing:2px;color:#777;margin:8px 0 6px;text-transform:uppercase}
+.card-rar-common{border-color:#aaaaaa66}.card-rar-uncommon{border-color:#44dd8888}.card-rar-rare{border-color:#44aaffaa}.card-rar-epic{border-color:#cc66ffaa}.card-rar-legendary{border-color:#ffcc33cc;box-shadow:0 0 12px #ffcc3355}
+.cprog{width:88%;height:5px;border-radius:3px;background:#ffffff14;overflow:hidden;margin-top:2px}.cprog>div{height:100%;background:#00ffff}
+.q-row{display:flex;align-items:center;gap:12px;padding:9px 14px;background:#ffffff08;border:1px solid #ffffff11;border-radius:8px;margin-bottom:7px}
+.q-row.done{background:#ffe06614;border-color:#ffe06644}
+.q-bar{height:5px;background:#ffffff14;border-radius:3px;overflow:hidden;margin-top:5px}.q-bar>div{height:100%;background:linear-gradient(90deg,#00ffff,#44ff99)}
+#econ-toast{position:fixed;left:50%;bottom:70px;transform:translateX(-50%);z-index:9998;background:#101020ee;border:1px solid #ffe06688;border-radius:8px;padding:10px 22px;font-size:12px;letter-spacing:1px;color:#ffe066;text-align:center;pointer-events:none;display:none}
+@keyframes hueSpin{to{filter:hue-rotate(360deg)}}
+#menu-mascot{position:absolute;right:26px;bottom:20px;width:78px;z-index:4;cursor:pointer;animation:mascotBob 2.2s ease-in-out infinite;filter:drop-shadow(0 0 12px #00ffff66);transition:transform .15s}
+#menu-mascot:active{transform:scale(.88)}
+@keyframes mascotBob{0%,100%{transform:translateY(0)}50%{transform:translateY(-7px)}}
+@keyframes logoPulse{0%,100%{transform:scale(1);filter:brightness(1)}50%{transform:scale(1.03);filter:brightness(1.18)}}
 .menu-mini:hover{border-color:#ffffff33;color:#ddd;background:#ffffff0d}
 #random-reveal{position:absolute;left:0;top:0;width:900px;height:580px;display:none;flex-direction:column;align-items:center;justify-content:center;gap:10px;background:#05050fee;z-index:30;pointer-events:none}
 #random-reveal.show{display:flex}
@@ -336,8 +368,9 @@ body{background:radial-gradient(ellipse at center,#12122a 0%,#05050f 70%);color:
 <!-- LOADING -->
 <div id="screen-loading" class="screen active">
   <div style="text-align:center;display:flex;flex-direction:column;align-items:center;gap:16px">
-    <div class="title-main" style="font-size:62px">PONG+</div>
-    <div style="color:#333;font-size:11px;letter-spacing:4px">CONNECTING…</div>
+    <img src="assets/logo.jpg" alt="PONG+" id="loading-logo" style="width:520px;max-width:90%;mix-blend-mode:screen;animation:logoPulse 2.4s ease-in-out infinite" onerror="this.style.display='none';document.getElementById('loading-logo-fallback').style.display='block'">
+    <div class="title-main" id="loading-logo-fallback" style="font-size:62px;display:none">PONG+</div>
+    <div style="color:#446;font-size:11px;letter-spacing:4px">CONNECTING…</div>
     <div id="loading-error" style="color:#ff4444;font-size:12px;max-width:360px;text-align:center;display:none"></div>
     <button id="loading-guest-btn" class="auth-btn auth-btn-secondary" style="display:none;width:220px" onclick="playAsGuest()">PLAY WITHOUT ACCOUNT</button>
   </div>
@@ -401,6 +434,8 @@ body{background:radial-gradient(ellipse at center,#12122a 0%,#05050f 70%);color:
     <span id="acc-indicator-name"></span>
     <button class="acc-switch-btn" onclick="nav('accounts')">ACCOUNTS</button>
   </div>
+  <img id="menu-mascot" src="assets/mascot_neutral.png" alt="" onclick="mascotPoke()" onerror="this.style.display='none'">
+  <div id="menu-coins" onclick="nav('shop')" title="Open the shop">🪙 <span id="menu-coins-n">0</span></div>
   <div id="random-reveal">
     <div class="rr-title">🎲 RANDOM MATCH</div>
     <div class="rr-line" id="rr-mode"></div>
@@ -418,11 +453,13 @@ body{background:radial-gradient(ellipse at center,#12122a 0%,#05050f 70%);color:
       <button class="menu-btn mbs" onclick="startRandomGame()" title="Random mode, map and rules — you only pick the bot"><span class="menu-btn-icon">🎲</span>RANDOM</button>
       <button class="menu-btn mbs" onclick="nav('tournament')"><span class="menu-btn-icon">🏆</span>TOURNAMENT</button>
     </div>
-    <div class="menu-mini-row">
+    <div class="menu-mini-row" id="menu-mini-row">
+      <button class="menu-mini" onclick="nav('shop')"><span>🛒</span>SHOP</button>
+      <button class="menu-mini" onclick="nav('quests')"><span>📜</span>QUESTS</button>
       <button class="menu-mini" onclick="nav('stats')"><span>📊</span>STATS</button>
       <button class="menu-mini" onclick="nav('settings')"><span>⚙️</span>SETTINGS</button>
       <button class="menu-mini" onclick="startTutorial(true)" id="tut-menu-btn"><span>🎓</span>TUTORIAL</button>
-      <button class="menu-mini" onclick="nav('howto')"><span>📖</span>HOW TO PLAY</button>
+      <button class="menu-mini" onclick="nav('howto')"><span>📖</span>HELP</button>
     </div>
   </div>
 </div>
@@ -525,7 +562,7 @@ body{background:radial-gradient(ellipse at center,#12122a 0%,#05050f 70%);color:
     </div>
     <div class="setting-row">
       <div><div class="setting-label">Arena</div><div class="setting-desc">Map layout — obstacles add new bounce patterns and angles</div></div>
-      <div class="theme-selector">
+      <div class="theme-selector" id="arena-selector" style="flex-wrap:wrap;gap:4px;justify-content:flex-end;max-width:380px">
         <div class="arena-opt theme-opt selected" data-arena="classic" onclick="selectArena('classic')">CLASSIC</div>
         <div class="arena-opt theme-opt" data-arena="bumpers" onclick="selectArena('bumpers')">BUMPERS</div>
         <div class="arena-opt theme-opt" data-arena="gauntlet" onclick="selectArena('gauntlet')">GAUNTLET</div>
@@ -815,6 +852,7 @@ body{background:radial-gradient(ellipse at center,#12122a 0%,#05050f 70%);color:
 
 <!-- GAME OVER -->
 <div id="screen-gameover" class="screen">
+  <img id="go-mascot" src="assets/mascot_happy.png" alt="" style="width:84px;height:auto;margin-bottom:-6px;animation:mascotBob 1.6s ease-in-out infinite" onerror="this.style.display='none'">
   <div id="winner-display"></div>
   <div id="final-score"></div>
   <div id="xp-gain-display"></div>
@@ -844,6 +882,26 @@ body{background:radial-gradient(ellipse at center,#12122a 0%,#05050f 70%);color:
       <button class="tut-btn tut-btn-skip" onclick="tutSkip()">SKIP</button>
     </div>
   </div>
+</div>
+
+<!-- SHOP -->
+<div id="screen-shop" class="screen" style="justify-content:flex-start;padding:14px 26px 14px;max-height:600px">
+  <button class="back-btn" onclick="nav('menu')">← BACK</button>
+  <div class="econ-head"><div class="screen-title" style="margin:0">🛒 SHOP</div><div class="econ-coins" id="shop-coins">🪙 0</div></div>
+  <div class="econ-tabs" id="shop-tabs">
+    <div class="econ-tab on" data-tab="cards" onclick="shopTab('cards')">CARDS</div>
+    <div class="econ-tab" data-tab="skins" onclick="shopTab('skins')">SKINS</div>
+    <div class="econ-tab" data-tab="trails" onclick="shopTab('trails')">TRAILS</div>
+    <div class="econ-tab" data-tab="maps" onclick="shopTab('maps')">MAPS</div>
+  </div>
+  <div class="econ-body" id="shop-body"></div>
+</div>
+
+<!-- QUESTS -->
+<div id="screen-quests" class="screen" style="justify-content:flex-start;padding:14px 40px 14px;max-height:600px">
+  <button class="back-btn" onclick="nav('menu')">← BACK</button>
+  <div class="econ-head"><div class="screen-title" style="margin:0">📜 QUESTS</div><div class="econ-coins" id="quest-coins">🪙 0</div></div>
+  <div class="econ-body" id="quest-body" style="margin-top:10px"></div>
 </div>
 
 <!-- TOURNAMENT -->
@@ -1354,6 +1412,7 @@ const TITLES = [
    coins earned: win +20, loss +5, unlock achievement +50,
                  unlock title +30, perfect game bonus +25.
 ══════════════════════════════════════════════════════════ */
+let _activeTrailId = 'default';
 const SKINS = [
   { id:'default',    name:'Default',      icon:'⬜', coins:0,   achReq:null,        desc:'The classic look',
     pad:null,                              glow:null },
@@ -1375,6 +1434,25 @@ const SKINS = [
     pad:['#aa44ff','#4400cc'],             glow:'#8822ff' },
   { id:'rainbow',    name:'Rainbow',      icon:'🌈', coins:800, achReq:null,        desc:'Cycles through all colours',
     pad:null,                              glow:null },  // special — computed at render time
+  // ── Shop-exclusive skins ──
+  { id:'candy',      name:'Candy Cane',   icon:'🍭', coins:250, achReq:null, desc:'Sweet red and white',
+    pad:['#ff4d6d','#ffffff'],             glow:'#ff4d6d' },
+  { id:'sunset',     name:'Sunset Drive', icon:'🌇', coins:300, achReq:null, desc:'Orange melting into hot pink',
+    pad:['#ffb347','#ff3c8e'],             glow:'#ff6a5c' },
+  { id:'toxic',      name:'Toxic Waste',  icon:'☣️', coins:300, achReq:null, desc:'Radioactive lime over deep purple',
+    pad:['#b6ff00','#5a00b8'],             glow:'#9cff00' },
+  { id:'sakura',     name:'Sakura',       icon:'🌸', coins:350, achReq:null, desc:'Soft petals in the wind',
+    pad:['#ffe0f0','#ff6fae'],             glow:'#ff9ccc' },
+  { id:'circuit',    name:'Circuit',      icon:'🔌', coins:500, achReq:null, desc:'Glowing green motherboard',
+    pad:['#00ffa3','#00382a'],             glow:'#00ffa3' },
+  { id:'lava',       name:'Magma Core',   icon:'🌋', coins:600, achReq:null, desc:'Pulsing molten rock', anim:'lava',
+    pad:null,                              glow:null },
+  { id:'aurora',     name:'Aurora',       icon:'🌠', coins:700, achReq:null, desc:'Northern lights ripple across it', anim:'aurora',
+    pad:null,                              glow:null },
+  { id:'voidwalker', name:'Void Walker',  icon:'🕳️', coins:900, achReq:null, desc:'A hole in reality with a purple halo',
+    pad:['#2a0050','#000000'],             glow:'#b000ff' },
+  { id:'glitch',     name:'Glitch',       icon:'📺', coins:1000,achReq:null, desc:'Flickers between cyan and magenta', anim:'glitch',
+    pad:null,                              glow:null },
 ];
 
 function getUnlockedSkins(stats, achs) {
@@ -1386,8 +1464,10 @@ function getUnlockedSkins(stats, achs) {
 }
 
 // Award coins and save
+let _coinSink = null; // while endGame() holds a stats object, coins are added to it (prevents lost updates)
 function awardCoins(amount) {
   if (hasExtraOptions()) return;
+  if (_coinSink) { _coinSink.coins = (_coinSink.coins || 0) + amount; return; }
   const s = loadStats();
   s.coins = (s.coins || 0) + amount;
   saveStats(s);
@@ -1429,7 +1509,9 @@ function buySkinPrompt(id) {
 
 let _activeSkinId = 'default';
 function syncActiveSkin() {
-  _activeSkinId = loadStats().equippedSkin || 'default';
+  const s = loadStats();
+  _activeSkinId = s.equippedSkin || 'default';
+  _activeTrailId = s.equippedTrail || 'default';
 }
 
 function getActiveSkinColors(player) {
@@ -1445,6 +1527,7 @@ function getActiveSkinColors(player) {
     const hue2 = (hue + 80) % 360;
     return { c1:`hsl(${hue},100%,62%)`, c2:`hsl(${hue2},100%,42%)`, glow:`hsl(${hue},100%,60%)` };
   }
+  if (sk.anim) return animSkinColors(sk.anim);
   if (!sk.pad) return null;
   return { c1: sk.pad[0], c2: sk.pad[1], glow: sk.glow };
 }
@@ -1628,6 +1711,8 @@ const QUEST_TEMPLATES = [
   { id:'q_draftwins', text:'Win a Draft game',      reward:100, check:(s,r)=> r.draftWin },
   { id:'q_chargewin', text:'Win with 3+ charged shots', reward:130, check:(s,r)=> r.charges >= 3 && r.wins >= 1 },
   { id:'q_nocharge',  text:'Win without charging',  reward:110, check:(s,r)=> r.noChargeWin },
+  { id:'q_orbs5',     text:'Collect 5 orbs (Power-Up › Pickups)', reward:90, check:(s,r)=> (r.orbs||0) >= 5 },
+  { id:'q_pts15',     text:'Score 15 points',       reward:80,  check:(s,r)=> (r.points||0) >= 15 },
 ];
 
 const QUESTS_KEY = 'pongplus_quests_v1';
@@ -1683,6 +1768,8 @@ function updateDailyQuests(p1Won, stats) {
   }
   r.maxRally = Math.max(r.maxRally, game.maxRallyThisGame || 0);
   r.charges += (game._chargeHits || 0);
+  r.orbs = (r.orbs || 0) + (game._orbHits || 0);
+  r.points = (r.points || 0) + (game.p1.score || 0);
   if (game._hitMaxSpeed) r.maxSpeed = true;
 
   // Check which quests are now done
@@ -2049,6 +2136,10 @@ function selectModeBot(id) {
 }
 
 function selectPUVariant(v) {
+  if (v === 'draft' && typeof draftUnlocked === 'function' && !draftUnlocked()) {
+    econToast(`🔒 <b>Draft locked</b><br><span style="font-size:10px;color:#aaa">Unlock 5 power-up cards first (you have ${getUnlockedCards(loadStats()).length}). Collect orbs in Pickups mode or buy cards in the Shop.</span>`);
+    v = 'random';
+  }
   settings.puVariant = v;
   document.querySelectorAll('.var-btn').forEach(el => el.classList.toggle('selected', el.dataset.var === v));
 }
@@ -2201,8 +2292,8 @@ function renderSettingsScreen() {
 
 const MODE_NAMES = { classic:'CLASSIC', survival:'SURVIVAL', timeattack:'TIME ATTACK', laststand:'LAST STAND', multiball:'MULTIBALL', powerup:'POWER-UP' };
 const BASE_ARENAS = ['classic','bumpers','gauntlet'];
-function getOwnedArenas() { return BASE_ARENAS.slice(); }
-function getArenaName(a) { return (a || 'classic').toUpperCase(); }
+function getOwnedArenas() { return (typeof ownedArenaList === 'function') ? ownedArenaList() : BASE_ARENAS.slice(); }
+function getArenaName(a) { const d = (typeof ARENA_DEFS !== 'undefined') ? ARENA_DEFS.find(x => x.id === a) : null; return (d ? d.name : (a || 'classic')).toUpperCase(); }
 
 let _randSnap = null, _randBusy = false;
 function restoreRandomSettings() {
@@ -2671,23 +2762,63 @@ function stopMenuAnimation() { if (menuAnimId) { cancelAnimationFrame(menuAnimId
 /* ════════════════════════════════════════════════════════════
    ARENA OBSTACLES
 ════════════════════════════════════════════════════════════ */
-function initObstacles() {
-  game.obstacles = [];
-  const arena = settings.arena || 'classic';
+function buildObstacles(arena) {
+  arena = arena || 'classic';
+  const circ = (x, y, r, color, extra) => Object.assign({ type:'circle', x, y, r, angle:0, color }, extra || {});
   if (arena === 'bumpers') {
-    game.obstacles = [
-      { type:'circle', x:W*0.33, y:H*0.28, r:26, angle:0, color:'#00ffff' },
-      { type:'circle', x:W*0.67, y:H*0.72, r:26, angle:0, color:'#ff9600' },
-    ];
+    return [ circ(W*0.33, H*0.28, 26, '#00ffff'), circ(W*0.67, H*0.72, 26, '#ff9600') ];
   } else if (arena === 'gauntlet') {
-    game.obstacles = [
+    return [
       { type:'rect', x:W*0.30-75, y:H*0.28, w:150, h:14, vy:1.3, minY:50, maxY:H-64, color:'#cc44ff' },
       { type:'rect', x:W*0.70-75, y:H*0.72-14, w:150, h:14, vy:-1.3, minY:50, maxY:H-64, color:'#ff44aa' },
     ];
+  } else if (arena === 'pinball') {
+    return [
+      circ(W*0.50, H*0.14, 18, '#ffe066'), circ(W*0.50, H*0.86, 18, '#ffe066'),
+      circ(W*0.36, H*0.34, 22, '#ff4d9a'), circ(W*0.64, H*0.66, 22, '#ff4d9a'),
+      circ(W*0.36, H*0.66, 22, '#44ddff'), circ(W*0.64, H*0.34, 22, '#44ddff'),
+    ];
+  } else if (arena === 'orbit') {
+    return [
+      circ(W*0.30, CY, 24, '#66ffcc', { orbit:{ cx:W*0.30, cy:CY, rad:70, a:0, spd:0.022 } }),
+      circ(W*0.70, CY, 24, '#ffaa44', { orbit:{ cx:W*0.70, cy:CY, rad:70, a:Math.PI, spd:-0.022 } }),
+    ];
+  } else if (arena === 'fortress') {
+    return [
+      { type:'rect', x:W*0.27-7, y:CY-55, w:14, h:110, vy:0, minY:0, maxY:H, color:'#44aaff' },
+      { type:'rect', x:W*0.73-7, y:CY-55, w:14, h:110, vy:0, minY:0, maxY:H, color:'#ff8844' },
+      circ(W*0.50, H*0.15, 18, '#cc88ff'), circ(W*0.50, H*0.85, 18, '#cc88ff'),
+    ];
+  } else if (arena === 'crossfire') {
+    return [
+      { type:'rect', x:W*0.38-6, y:60,  w:12, h:80, vy:1.8,  minY:40, maxY:H-40, color:'#ff5577' },
+      { type:'rect', x:W*0.38-6, y:H-140, w:12, h:80, vy:-1.8, minY:40, maxY:H-40, color:'#ff5577' },
+      { type:'rect', x:W*0.62-6, y:H*0.4, w:12, h:80, vy:-1.8, minY:40, maxY:H-40, color:'#55aaff' },
+      { type:'rect', x:W*0.62-6, y:H*0.2, w:12, h:80, vy:1.8,  minY:40, maxY:H-40, color:'#55aaff' },
+    ];
   }
+  return []; // classic + blackhole (gravity only)
+}
+function initObstacles() {
+  game.obstacles = buildObstacles(settings.arena || 'classic');
+}
+
+function drawBlackHole() {
+  const t = Date.now() / 1000;
+  const g = ctx.createRadialGradient(CX, CY, 4, CX, CY, 150);
+  g.addColorStop(0, 'rgba(0,0,0,0.95)'); g.addColorStop(0.25, 'rgba(60,0,110,0.5)'); g.addColorStop(1, 'rgba(60,0,110,0)');
+  ctx.fillStyle = g; ctx.beginPath(); ctx.arc(CX, CY, 150, 0, Math.PI*2); ctx.fill();
+  for (let k = 0; k < 4; k++) {
+    const rr = 28 + k * 22 + ((t * 18 + k * 11) % 22);
+    ctx.strokeStyle = `rgba(190,110,255,${0.5 - k * 0.1})`; ctx.lineWidth = 1.5;
+    ctx.beginPath(); ctx.ellipse(CX, CY, rr, rr * 0.55, t * 0.7 + k, 0, Math.PI*2); ctx.stroke();
+  }
+  ctx.fillStyle = '#000'; ctx.shadowBlur = 24; ctx.shadowColor = '#aa44ff';
+  ctx.beginPath(); ctx.arc(CX, CY, 16, 0, Math.PI*2); ctx.fill(); ctx.shadowBlur = 0;
 }
 
 function drawObstacles() {
+  if (settings.arena === 'blackhole') drawBlackHole();
   for (const obs of (game.obstacles || [])) {
     if (obs.type === 'circle') {
       ctx.beginPath();
@@ -3074,6 +3205,7 @@ function applyRandomPU(type, ball) {
     case 'fastBall':  bene.randFastBall++;  ball.vx *= 1.6; ball.vy *= 1.4; clampSpeed(ball); break;
   }
   bene.powerupCount++;
+  if (bene === game.p1) { game._orbHits = (game._orbHits || 0) + 1; try { if (typeof onOrbCollected === 'function') onOrbCollected(); } catch(e) { console.warn(e); } }
   audio.powerup();
   spawnParticles(ball.x, ball.y, RAND_PU_COLORS[type] || '#ffffff', 25, true);
   triggerShake(4);
@@ -3085,7 +3217,10 @@ function applyRandomPU(type, ball) {
 function getRandomDraftOptions() {
   const WEIGHTS = { common:40, uncommon:30, rare:18, epic:9, legendary:3 };
   const pool = [];
-  DRAFT_CARDS.forEach(c => {
+  const ul = (typeof getUnlockedCards === 'function') ? getUnlockedCards(loadStats()) : null;
+  let avail = ul ? DRAFT_CARDS.filter(c => ul.includes(c.id)) : DRAFT_CARDS;
+  if (avail.length < 3) avail = DRAFT_CARDS;
+  avail.forEach(c => {
     const w = WEIGHTS[c.rarity] || 10;
     for (let i = 0; i < w; i++) pool.push(c);
   });
@@ -3958,7 +4093,9 @@ function endGame(winner) {
   ctx.clearRect(0, 0, W, H);
 
   // Final stats
+  _coinSink = null;
   const st = loadStats();
+  _coinSink = st;
   st.gamesPlayed++;
   const p1Won = winner === 'p1';
   const p2Won = winner === 'p2';
@@ -4078,7 +4215,10 @@ function endGame(winner) {
 
   // Update daily quest progress
   updateDailyQuests(p1Won, st);
+  try { if (typeof updateWeeklyQuests === 'function') updateWeeklyQuests(p1Won, st); } catch(e) { console.warn(e); }
+  try { if (typeof onGameFinishedExtras === 'function') onGameFinishedExtras(p1Won, st); } catch(e) { console.warn(e); }
 
+  _coinSink = null;
   saveStats(st);
 
   const winnerEl = document.getElementById('winner-display');
@@ -4169,6 +4309,8 @@ function startGame() {
   if (settings.customLoadout && !game._loadoutConfirmed) { openLoadout(); return; }
   game._loadoutConfirmed = false;
   syncActiveSkin();
+  if (settings.puVariant === 'draft' && typeof draftUnlocked === 'function' && !draftUnlocked()) settings.puVariant = 'random';
+  if (typeof arenaOwned === 'function' && !arenaOwned(settings.arena)) settings.arena = 'classic';
   stopMenuAnimation();
   nav('game');
 
@@ -4228,6 +4370,7 @@ function startGame() {
   game._usedCharge = false;
   game._chargeHits = 0;
   game._hitMaxSpeed = false;
+  game._orbHits = 0;
 
   game.balls = [];
   game.mbTimer = 0;
@@ -4457,8 +4600,15 @@ function update(dt) {
 
   // Update obstacle positions and animate bumpers
   for (const obs of (game.obstacles || [])) {
-    if (obs.type === 'circle') obs.angle = (obs.angle || 0) + 0.025 * dt;
-    if (obs.type === 'rect') {
+    if (obs.type === 'circle') {
+      obs.angle = (obs.angle || 0) + 0.025 * dt;
+      if (obs.orbit) {
+        obs.orbit.a += obs.orbit.spd * dt;
+        obs.x = obs.orbit.cx + Math.cos(obs.orbit.a) * obs.orbit.rad;
+        obs.y = obs.orbit.cy + Math.sin(obs.orbit.a) * obs.orbit.rad;
+      }
+    }
+    if (obs.type === 'rect' && obs.vy) {
       obs.y += obs.vy * dt;
       if (obs.y < obs.minY) { obs.y = obs.minY; obs.vy = Math.abs(obs.vy); }
       if (obs.y + obs.h > obs.maxY) { obs.y = obs.maxY - obs.h; obs.vy = -Math.abs(obs.vy); }
@@ -4526,6 +4676,18 @@ function update(dt) {
       const d = Math.abs(attacker.y - ball.y);
       const falloff = 1 - Math.min(0.7, d / (H / 2));
       ball.vy += (attacker.y - ball.y) * 0.00035 * attMag * falloff * dt;
+    }
+
+    // Black Hole arena: gravity well in the centre bends every ball's path
+    if (settings.arena === 'blackhole') {
+      const gx = CX - ball.x, gy = CY - ball.y;
+      const gd = Math.sqrt(gx*gx + gy*gy);
+      if (gd < 300 && gd > 1) {
+        const pull = 0.075 * Math.pow(130 / Math.max(65, gd), 2);
+        ball.vx += gx / gd * pull * dt;
+        ball.vy += gy / gd * pull * dt;
+        clampSpeed(ball);
+      }
     }
 
     ball.x += ball.vx * dt * slowMult;
@@ -4670,6 +4832,9 @@ function render(ts) {
         const frac = i / ball.trail.length;
         const alpha = frac * 0.65;
         const size = BALL_R * frac * 0.85;
+        if (_activeTrailId !== 'default' && (!ball._lastHitter || ball._lastHitter === game.p1) && typeof drawCustomTrail === 'function') {
+          drawCustomTrail(_activeTrailId, t, frac, i, size, alpha); continue;
+        }
         // Color shifts with speed: cyan → orange → white (fast)
         const spd = (t.speed || 5);
         const r = Math.min(255, Math.floor((spd / MAX_SPEED) * 255));
@@ -5943,6 +6108,7 @@ function safeLocalGet(k) { try { return localStorage.getItem(k); } catch(e) { re
 function safeLocalSet(k, v) { try { localStorage.setItem(k, v); } catch(e) {} }
 
 function navExtensions(screenId) {
+  try { if (typeof econNav === 'function') econNav(screenId); } catch(e) { console.warn('econNav', e); }
   if (screenId === 'tournament') {
     if (!tmt.active) {
       document.getElementById('tmt-setup').style.display = 'flex';
@@ -5958,7 +6124,7 @@ function navExtensions(screenId) {
     if (tutBtn && !safeLocalGet(TUT_KEY)) {
       tutBtn.style.borderColor = '#00ffff88';
       tutBtn.style.color = '#00ffff';
-      tutBtn.textContent = '✦ TUTORIAL (NEW!)';
+      tutBtn.innerHTML = '<span>✦</span>LEARN (NEW!)';
     }
   }
 }
@@ -6043,6 +6209,357 @@ document.addEventListener('keydown', e => {
     devToggle();
   }
 });
+</script>
+
+<script id="econ-script">
+'use strict';
+/* ════════════════════════════════════════════════════════════
+   ECONOMY — shop, trails, maps, power-up cards, weekly quests
+════════════════════════════════════════════════════════════ */
+const STARTER_CARDS = ['bigpaddle','quickfeet','speedboost'];
+const CARD_ORB_NEED = { common:3, uncommon:3, rare:4, epic:5, legendary:5 };
+const CARD_PRICE    = { common:120, uncommon:220, rare:380, epic:650, legendary:1100 };
+const RARITY_ORDER  = ['common','uncommon','rare','epic','legendary'];
+const RARITY_COLOR  = { common:'#aaaaaa', uncommon:'#44dd88', rare:'#44aaff', epic:'#cc66ff', legendary:'#ffcc33' };
+
+function getUnlockedCards(s) { return (s.unlockedCards && s.unlockedCards.length) ? s.unlockedCards : STARTER_CARDS.slice(); }
+function draftUnlocked() { return getUnlockedCards(loadStats()).length >= 5; }
+function lockedCardsSorted(s) {
+  const ul = getUnlockedCards(s);
+  return DRAFT_CARDS.filter(c => !ul.includes(c.id))
+    .sort((a, b) => RARITY_ORDER.indexOf(a.rarity) - RARITY_ORDER.indexOf(b.rarity));
+}
+function getTrackedCard(s) {
+  const locked = lockedCardsSorted(s);
+  return locked.find(c => c.id === s.trackedCard) || locked[0] || null;
+}
+
+let _toastTimer = null;
+function econToast(html, ms) {
+  let el = document.getElementById('econ-toast');
+  if (!el) { el = document.createElement('div'); el.id = 'econ-toast'; document.body.appendChild(el); }
+  el.innerHTML = html; el.style.display = 'block';
+  clearTimeout(_toastTimer);
+  _toastTimer = setTimeout(() => { el.style.display = 'none'; }, ms || 2800);
+}
+
+/* Orb pickup → progress toward the tracked locked card */
+function onOrbCollected() {
+  if (hasExtraOptions()) return;
+  const s = loadStats();
+  const c = getTrackedCard(s);
+  if (!c) return;
+  s.cardProgress = Object.assign({}, s.cardProgress || {});
+  const need = CARD_ORB_NEED[c.rarity] || 3;
+  const n = (s.cardProgress[c.id] || 0) + 1;
+  s.cardProgress[c.id] = n;
+  if (n >= need) {
+    s.unlockedCards = getUnlockedCards(s).concat([c.id]);
+    delete s.cardProgress[c.id];
+    if (s.trackedCard === c.id) s.trackedCard = null;
+    econToast(`🃏 <b>NEW CARD UNLOCKED!</b><br>${c.icon} ${c.name} <span style="color:${RARITY_COLOR[c.rarity]}">(${c.rarity})</span>` +
+      (s.unlockedCards.length === 5 ? '<br><span style="color:#00ffff">⚡ Draft mode is now unlocked!</span>' : ''), 3600);
+  } else {
+    econToast(`${c.icon} ${c.name}: ${n}/${need} orbs`, 1400);
+  }
+  saveStats(s);
+}
+
+/* ── Arenas (maps) ── */
+const ARENA_DEFS = [
+  { id:'classic',   name:'Classic',        price:0,   desc:'Open court. Pure skill.' },
+  { id:'bumpers',   name:'Bumpers',        price:0,   desc:'Two glowing bumpers.' },
+  { id:'gauntlet',  name:'Gauntlet',       price:0,   desc:'Sliding blockers.' },
+  { id:'crossfire', name:'Crossfire',      price:450, desc:'Four blockers slice the lanes.' },
+  { id:'pinball',   name:'Pinball Palace', price:400, desc:'Six bumpers. Chaos table.' },
+  { id:'orbit',     name:'Orbit Station',  price:500, desc:'Bumpers circling the court.' },
+  { id:'fortress',  name:'Fortress',       price:600, desc:'Walls guard each side. Bank shots only.' },
+  { id:'blackhole', name:'Black Hole',     price:900, desc:'A gravity well bends every shot.' },
+];
+function ownedArenaList() {
+  const s = loadStats();
+  return ARENA_DEFS.filter(a => a.price === 0 || (s.ownedArenas || []).includes(a.id)).map(a => a.id);
+}
+function arenaOwned(id) { return ownedArenaList().includes(id); }
+function renderArenaOptions() {
+  const el = document.getElementById('arena-selector');
+  if (!el) return;
+  const own = ownedArenaList();
+  el.innerHTML = ARENA_DEFS.map(a => own.includes(a.id)
+    ? `<div class="arena-opt theme-opt" data-arena="${a.id}" onclick="selectArena('${a.id}')">${a.name.toUpperCase()}</div>`
+    : `<div class="arena-opt theme-opt" data-arena="locked-${a.id}" style="opacity:.45" title="Buy in the shop" onclick="openShopTab('maps')">🔒 ${a.name.toUpperCase()}</div>`
+  ).join('');
+}
+function arenaThumb(id) {
+  const obs = buildObstacles(id);
+  let g = `<rect x="0" y="0" width="900" height="580" fill="#0a0a1c" stroke="#ffffff33" stroke-width="10"/><line x1="450" y1="0" x2="450" y2="580" stroke="#ffffff22" stroke-width="6" stroke-dasharray="20 16"/>`;
+  if (id === 'blackhole') g += `<circle cx="450" cy="290" r="130" fill="#6020a0" opacity=".25"/><circle cx="450" cy="290" r="70" fill="none" stroke="#c080ff" stroke-width="8"/><circle cx="450" cy="290" r="30" fill="#000" stroke="#aa44ff" stroke-width="8"/>`;
+  obs.forEach(o => {
+    if (o.type === 'circle') g += `<circle cx="${o.x}" cy="${o.y}" r="${o.r * 1.2}" fill="${o.color}55" stroke="${o.color}" stroke-width="9"/>` + (o.orbit ? `<circle cx="${o.orbit.cx}" cy="${o.orbit.cy}" r="${o.orbit.rad}" fill="none" stroke="${o.color}44" stroke-width="5" stroke-dasharray="14 10"/>` : '');
+    else g += `<rect x="${o.x}" y="${o.y}" width="${o.w * 1.1}" height="${o.h * 1.3}" fill="${o.color}66" stroke="${o.color}" stroke-width="7"/>`;
+  });
+  g += `<rect x="20" y="230" width="14" height="120" fill="#00ffff"/><rect x="866" y="230" width="14" height="120" fill="#ff9600"/>`;
+  return `<svg viewBox="0 0 900 580" style="width:100%;height:58px;border-radius:3px">${g}</svg>`;
+}
+
+/* ── Trails ── */
+const TRAIL_DEFS = [
+  { id:'default', name:'Classic',  icon:'☄️', price:0,   desc:'Colour shifts with speed.' },
+  { id:'ember',   name:'Ember',    icon:'🔥', price:200, desc:'Sparks fall behind a burning ball.' },
+  { id:'frost',   name:'Frost',    icon:'❄️', price:200, desc:'Icy crystals in your wake.' },
+  { id:'toxic',   name:'Bubbles',  icon:'🫧', price:300, desc:'Green toxic bubbles.' },
+  { id:'pixel',   name:'Pixel',    icon:'🟦', price:300, desc:'Retro squares, cyan and magenta.' },
+  { id:'stardust',name:'Stardust', icon:'✨', price:350, desc:'Twinkling golden stars.' },
+  { id:'sakura',  name:'Sakura',   icon:'🌸', price:400, desc:'Petals drift behind the ball.' },
+  { id:'rainbow', name:'Rainbow',  icon:'🌈', price:450, desc:'A full-spectrum ribbon.' },
+];
+function drawCustomTrail(id, t, frac, i, size, alpha) {
+  ctx.globalAlpha = Math.min(1, alpha * 1.4);
+  const x = t.x, y = t.y;
+  if (id === 'ember') {
+    ctx.fillStyle = `rgb(255,${Math.floor(60 + frac * 150)},20)`;
+    ctx.beginPath(); ctx.arc(x + Math.sin(i * 7) * 2, y - (1 - frac) * 5, size * 1.15, 0, Math.PI * 2); ctx.fill();
+  } else if (id === 'frost') {
+    ctx.fillStyle = `rgb(${Math.floor(150 + frac * 100)},230,255)`;
+    ctx.beginPath(); ctx.arc(x, y, size, 0, Math.PI * 2); ctx.fill();
+    if (i % 3 === 0) { ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 1;
+      ctx.beginPath(); ctx.moveTo(x - size * 1.8, y); ctx.lineTo(x + size * 1.8, y); ctx.moveTo(x, y - size * 1.8); ctx.lineTo(x, y + size * 1.8); ctx.stroke(); }
+  } else if (id === 'toxic') {
+    ctx.strokeStyle = '#7dff3a'; ctx.lineWidth = 1.5;
+    ctx.beginPath(); ctx.arc(x + Math.sin(i * 2.3) * 4, y + Math.cos(i * 1.7) * 4, size * 1.4, 0, Math.PI * 2); ctx.stroke();
+  } else if (id === 'pixel') {
+    ctx.fillStyle = i % 2 ? '#00ffff' : '#ff00ff';
+    const s = Math.max(2, Math.round(size * 1.6)); ctx.fillRect(Math.round(x / 3) * 3 - s / 2, Math.round(y / 3) * 3 - s / 2, s, s);
+  } else if (id === 'stardust') {
+    if (i % 2 === 0) {
+      const r = Math.max(1.5, size * 1.6);
+      ctx.fillStyle = '#ffe066'; ctx.beginPath();
+      for (let k = 0; k < 8; k++) { const rr = k % 2 ? r * 0.4 : r; const a = k * Math.PI / 4 + i; ctx.lineTo(x + Math.cos(a) * rr, y + Math.sin(a) * rr); }
+      ctx.closePath(); ctx.fill();
+    }
+  } else if (id === 'sakura') {
+    ctx.fillStyle = i % 2 ? '#ffb3d9' : '#ff7fbf';
+    ctx.beginPath(); ctx.ellipse(x + Math.sin(i) * 3, y + Math.cos(i * 1.3) * 3, size * 1.5, size * 0.8, i * 0.8, 0, Math.PI * 2); ctx.fill();
+  } else if (id === 'rainbow') {
+    ctx.fillStyle = `hsl(${(i * 22 + Date.now() / 6) % 360},100%,60%)`;
+    ctx.beginPath(); ctx.arc(x, y, size * 1.2, 0, Math.PI * 2); ctx.fill();
+  }
+  ctx.globalAlpha = 1;
+}
+
+function animSkinColors(k) {
+  const t = Date.now();
+  if (k === 'lava') { const p = (Math.sin(t / 260) + 1) / 2; return { c1:`hsl(${12 + p * 18},100%,${52 + p * 10}%)`, c2:`hsl(${p * 8},90%,${22 + p * 8}%)`, glow:`hsl(${15 + p * 15},100%,55%)` }; }
+  if (k === 'aurora') { const h = 170 + 90 * Math.sin(t / 900); return { c1:`hsl(${h},100%,62%)`, c2:`hsl(${h + 70},90%,45%)`, glow:`hsl(${h + 30},100%,60%)` }; }
+  if (k === 'glitch') { const f = Math.floor(t / 90) % 7; return (f === 3 || f === 5) ? { c1:'#ff00ff', c2:'#00ffff', glow:'#ff00ff' } : { c1:'#00ffff', c2:'#ff00ff', glow:'#00ffff' }; }
+  return null;
+}
+
+/* ── Weekly quests (stored in stats so they sync with the account) ── */
+const WEEKLY_TEMPLATES = [
+  { id:'w_win10',   text:'Win 10 games',                 goal:10,  metric:'wins',    reward:400 },
+  { id:'w_play20',  text:'Play 20 games',                goal:20,  metric:'games',   reward:300 },
+  { id:'w_pts100',  text:'Score 100 points',             goal:100, metric:'points',  reward:350 },
+  { id:'w_charge25',text:'Land 25 charged shots',        goal:25,  metric:'charges', reward:350 },
+  { id:'w_orb20',   text:'Collect 20 orbs in Pickups',   goal:20,  metric:'orbs',    reward:300 },
+  { id:'w_perfect', text:'Win 2 games without conceding',goal:2,   metric:'perfect', reward:450 },
+  { id:'w_rally',   text:'Reach a 20+ rally 3 times',    goal:3,   metric:'rally20', reward:350 },
+  { id:'w_hard',    text:'Beat a hard bot 3 times',      goal:3,   metric:'hardwins',reward:500 },
+];
+function getWeekKey() {
+  const d = new Date(); d.setHours(0, 0, 0, 0);
+  d.setDate(d.getDate() - ((d.getDay() + 6) % 7));
+  return `${d.getFullYear()}-${d.getMonth() + 1}-${d.getDate()}`;
+}
+function hashStr(str) { let h = 7; for (let i = 0; i < str.length; i++) h = (h * 31 + str.charCodeAt(i)) >>> 0; return h; }
+function seededPick(arr, n, seed) {
+  const pool = arr.slice(), out = []; let s = seed || 1;
+  while (out.length < n && pool.length) { s = (s * 1664525 + 1013904223) >>> 0; out.push(pool.splice(s % pool.length, 1)[0]); }
+  return out;
+}
+function getWeekly(s) {
+  const wk = getWeekKey();
+  if (!s.weekly || s.weekly.week !== wk) {
+    s.weekly = { week: wk, quests: seededPick(WEEKLY_TEMPLATES, 4, hashStr(wk)).map(t => ({ id:t.id, text:t.text, goal:t.goal, metric:t.metric, reward:t.reward, prog:0, done:false })) };
+  }
+  return s.weekly;
+}
+function updateWeeklyQuests(p1Won, st) {
+  if (hasExtraOptions()) return;
+  const w = getWeekly(st);
+  const d = {
+    wins: p1Won ? 1 : 0, games: 1, points: game.p1.score || 0, charges: game._chargeHits || 0, orbs: game._orbHits || 0,
+    perfect: (p1Won && game.p2.score === 0) ? 1 : 0, rally20: (game.maxRallyThisGame || 0) >= 20 ? 1 : 0,
+    hardwins: (p1Won && game._activeBot && ['zara','cleo','void','rex'].includes(game._activeBot.id)) ? 1 : 0,
+  };
+  w.quests.forEach(q => {
+    if (q.done) return;
+    q.prog = Math.min(q.goal, (q.prog || 0) + (d[q.metric] || 0));
+    if (q.prog >= q.goal) { q.done = true; awardCoins(q.reward); showQuestComplete({ text: 'Weekly: ' + q.text, reward: q.reward }); }
+  });
+}
+
+/* hooks run at the end of every game (ranked etc. register here) */
+const _gameFinishHooks = [];
+function onGameFinishedExtras(p1Won, st) { _gameFinishHooks.forEach(f => f(p1Won, st)); }
+
+/* ── Shop UI ── */
+let _shopTab = 'cards', _shopConfirm = null;
+function openShopTab(tab) { _shopTab = tab; nav('shop'); }
+function shopTab(tab) { _shopTab = tab; _shopConfirm = null; renderShop(); }
+function msToHM(ms) { const m = Math.max(0, Math.floor(ms / 60000)); return `${Math.floor(m / 60)}h ${m % 60}m`; }
+function getDailyShopCards() {
+  const cands = DRAFT_CARDS.filter(c => !STARTER_CARDS.includes(c.id));
+  return seededPick(cands, 3, hashStr('cards' + getTodayKey()));
+}
+function skinPreview(sk) {
+  const bg = sk.id === 'rainbow' ? 'linear-gradient(#ff4444,#ffcc00,#44ff88,#4488ff,#cc44ff)'
+    : sk.anim === 'lava' ? 'linear-gradient(#ffb03a,#8a1a00)' : sk.anim === 'aurora' ? 'linear-gradient(#44ffcc,#7a44ff)'
+    : sk.anim === 'glitch' ? 'linear-gradient(#00ffff,#ff00ff)' : sk.pad ? `linear-gradient(${sk.pad[0]},${sk.pad[1]})` : 'linear-gradient(#00ffff,#0088aa)';
+  const glow = sk.glow || '#00ffff';
+  const anim = (sk.id === 'rainbow' || sk.anim) ? 'animation:hueSpin 3s linear infinite;' : '';
+  return `<div style="width:12px;height:42px;border-radius:3px;background:${bg};box-shadow:0 0 12px ${glow};${anim}"></div>`;
+}
+function trailPreview(id) {
+  const dots = [0, 1, 2, 3, 4, 5, 6].map(i => {
+    const f = (i + 1) / 7, sz = 3 + f * 6;
+    const col = id === 'ember' ? `rgb(255,${60 + f * 150 | 0},20)` : id === 'frost' ? '#bfeaff' : id === 'toxic' ? '#7dff3a'
+      : id === 'pixel' ? (i % 2 ? '#00ffff' : '#ff00ff') : id === 'stardust' ? '#ffe066' : id === 'sakura' ? (i % 2 ? '#ffb3d9' : '#ff7fbf')
+      : id === 'rainbow' ? `hsl(${i * 50},100%,60%)` : `rgb(${40 + f * 120 | 0},${180 + f * 60 | 0},255)`;
+    const rad = id === 'pixel' ? '0' : id === 'toxic' ? '50%;background:none;border:1.5px solid ' + col : '50%';
+    return `<span style="display:inline-block;width:${sz}px;height:${sz}px;background:${col};border-radius:${rad};opacity:${0.3 + f * 0.7};margin-right:2px"></span>`;
+  }).join('');
+  return `<div style="display:flex;align-items:center">${dots}<span style="display:inline-block;width:11px;height:11px;border-radius:50%;background:#fff;box-shadow:0 0 8px #fff"></span></div>`;
+}
+function shopBtn(key, state, price, label) {
+  const conf = _shopConfirm && _shopConfirm.key === key;
+  if (state === 'equipped') return `<button class="shop-btn eqd">✓ ${label || 'EQUIPPED'}</button>`;
+  if (state === 'owned')    return `<button class="shop-btn own" onclick="shopAct('${key}')">${label || 'EQUIP'}</button>`;
+  if (state === 'locked')   return `<button class="shop-btn cant">${label}</button>`;
+  const s = loadStats(), can = (s.coins || 0) >= price;
+  return `<button class="shop-btn ${conf ? 'confirm' : ''} ${can ? '' : 'cant'}" onclick="shopAct('${key}')">${conf ? 'CONFIRM?' : '🪙 ' + price}</button>`;
+}
+function renderShop() {
+  const s = loadStats(), a = loadAch();
+  document.getElementById('shop-coins').textContent = '🪙 ' + (s.coins || 0).toLocaleString();
+  document.querySelectorAll('#shop-tabs .econ-tab').forEach(t => t.classList.toggle('on', t.dataset.tab === _shopTab));
+  const body = document.getElementById('shop-body');
+  let h = '';
+  if (_shopTab === 'skins') {
+    const own = getUnlockedSkins(s, a), eq = s.equippedSkin || 'default';
+    h = `<div class="shop-grid">` + SKINS.map(sk => {
+      const o = own.includes(sk.id);
+      const ach = sk.achReq ? (ACHIEVEMENTS.find(x => x.id === sk.achReq)?.name || sk.achReq) : null;
+      const st = sk.id === eq ? 'equipped' : o ? 'owned' : (sk.achReq && !sk.coins) ? 'locked' : 'buy';
+      return `<div class="shop-item ${sk.id === eq ? 'eq' : ''}"><div class="shop-prev">${skinPreview(sk)}</div><div class="si-name">${sk.name}</div><div class="si-desc">${sk.desc}</div>${shopBtn('skin:' + sk.id, st, sk.coins, st === 'locked' ? '🏆 ' + ach : null)}</div>`;
+    }).join('') + `</div>`;
+  } else if (_shopTab === 'trails') {
+    const ot = s.ownedTrails || [], eq = s.equippedTrail || 'default';
+    h = `<div style="font-size:10px;color:#777;margin-bottom:6px">Your ball leaves this trail while it carries your last hit.</div><div class="shop-grid">` + TRAIL_DEFS.map(t => {
+      const o = t.price === 0 || ot.includes(t.id);
+      const st = t.id === eq ? 'equipped' : o ? 'owned' : 'buy';
+      return `<div class="shop-item ${t.id === eq ? 'eq' : ''}"><div class="shop-prev">${trailPreview(t.id)}</div><div class="si-name">${t.name}</div><div class="si-desc">${t.desc}</div>${shopBtn('trail:' + t.id, st, t.price)}</div>`;
+    }).join('') + `</div>`;
+  } else if (_shopTab === 'maps') {
+    const oa = ownedArenaList();
+    h = `<div style="font-size:10px;color:#777;margin-bottom:6px">Owned maps can be picked in Settings › Arena, and show up in Random mode.</div><div class="shop-grid">` + ARENA_DEFS.map(m => {
+      const o = oa.includes(m.id);
+      const st = settings.arena === m.id ? 'equipped' : o ? 'owned' : 'buy';
+      return `<div class="shop-item ${settings.arena === m.id ? 'eq' : ''}"><div class="shop-prev" style="height:58px">${arenaThumb(m.id)}</div><div class="si-name">${m.name}</div><div class="si-desc">${m.desc}</div>${shopBtn('map:' + m.id, st, m.price, st === 'equipped' ? 'SELECTED' : st === 'owned' ? 'USE' : null)}</div>`;
+    }).join('') + `</div>`;
+  } else {
+    const ul = getUnlockedCards(s), tracked = getTrackedCard(s);
+    const midnight = new Date(); midnight.setHours(24, 0, 0, 0);
+    h = `<div class="shop-sub">⏰ Today's cards · new ones in ${msToHM(midnight - Date.now())}</div><div class="shop-grid" style="grid-template-columns:repeat(3,1fr)">` +
+      getDailyShopCards().map(c => {
+        const o = ul.includes(c.id);
+        return `<div class="shop-item card-rar-${c.rarity}" style="min-height:110px"><div style="font-size:26px">${c.icon}</div><div class="si-name">${c.name}</div><div style="font-size:8px;letter-spacing:1px;color:${RARITY_COLOR[c.rarity]};text-transform:uppercase">${c.rarity}</div><div class="si-desc">${c.desc}</div>${o ? '<button class="shop-btn eqd">✓ OWNED</button>' : shopBtn('card:' + c.id, 'buy', CARD_PRICE[c.rarity])}</div>`;
+      }).join('') + `</div>`;
+    h += `<div class="shop-sub">🃏 Your collection · ${ul.length}/${DRAFT_CARDS.length} · ${ul.length >= 5 ? '<span style="color:#44ff99">Draft mode unlocked</span>' : `<span style="color:#ff9600">Draft mode needs 5 cards</span>`}</div>
+      <div style="font-size:10px;color:#777;margin-bottom:6px">Locked cards unlock by collecting orbs in <b>Power-Up › Pickups</b> mode. Click a locked card to choose which one you're charging${tracked ? ` (now: <b style="color:#00ffff">${tracked.name}</b>)` : ''}.</div>
+      <div class="shop-grid" style="grid-template-columns:repeat(6,1fr)">` +
+      DRAFT_CARDS.map(c => {
+        const o = ul.includes(c.id), need = CARD_ORB_NEED[c.rarity], pr = (s.cardProgress || {})[c.id] || 0, trk = tracked && tracked.id === c.id;
+        return `<div class="shop-item card-rar-${c.rarity}" style="min-height:84px;padding:6px 3px;${o ? '' : 'opacity:.75;cursor:pointer'}${trk ? ';border-color:#00ffff;box-shadow:0 0 10px #00ffff66' : ''}" ${o ? '' : `onclick="trackCard('${c.id}')"`} title="${c.desc.replace(/"/g, '')}">
+          <div style="font-size:20px;${o ? '' : 'filter:grayscale(1)'}">${c.icon}</div><div style="font-size:9px;font-weight:700;color:#ccc">${c.name}</div>
+          ${o ? '<div style="font-size:8px;color:#44ff99">✓ UNLOCKED</div>' : `<div class="cprog"><div style="width:${pr / need * 100}%"></div></div><div style="font-size:8px;color:${trk ? '#00ffff' : '#777'}">${trk ? '▶ ' : ''}${pr}/${need} orbs</div>`}</div>`;
+      }).join('') + `</div>`;
+  }
+  body.innerHTML = h;
+}
+function trackCard(id) { const s = loadStats(); s.trackedCard = id; saveStats(s); renderShop(); }
+function shopAct(key) {
+  const [kind, id] = key.split(':');
+  const s = loadStats(), a = loadAch();
+  let price = 0, owned = false;
+  if (kind === 'skin') { const sk = SKINS.find(x => x.id === id); price = sk.coins; owned = getUnlockedSkins(s, a).includes(id); }
+  if (kind === 'trail') { const t = TRAIL_DEFS.find(x => x.id === id); price = t.price; owned = t.price === 0 || (s.ownedTrails || []).includes(id); }
+  if (kind === 'map') { const m = ARENA_DEFS.find(x => x.id === id); price = m.price; owned = m.price === 0 || (s.ownedArenas || []).includes(id); }
+  if (kind === 'card') { const c = DRAFT_CARDS.find(x => x.id === id); price = CARD_PRICE[c.rarity]; owned = getUnlockedCards(s).includes(id); }
+  if (owned) {
+    if (kind === 'skin') equipSkin(id);
+    if (kind === 'trail') { s.equippedTrail = id; saveStats(s); _activeTrailId = id; }
+    if (kind === 'map') selectArena(id);
+    _shopConfirm = null; renderShop(); return;
+  }
+  if ((s.coins || 0) < price) { econToast(`Not enough coins — you need 🪙 ${price - (s.coins || 0)} more`); return; }
+  if (!_shopConfirm || _shopConfirm.key !== key || Date.now() - _shopConfirm.t > 3500) {
+    _shopConfirm = { key, t: Date.now() }; renderShop(); setTimeout(() => { if (_shopConfirm && _shopConfirm.key === key) { _shopConfirm = null; if (document.getElementById('screen-shop').classList.contains('active')) renderShop(); } }, 3600); return;
+  }
+  _shopConfirm = null;
+  s.coins -= price;
+  if (kind === 'skin') { s.ownedSkins = (s.ownedSkins || []).concat([id]); s.equippedSkin = id; _activeSkinId = id; }
+  if (kind === 'trail') { s.ownedTrails = (s.ownedTrails || []).concat([id]); s.equippedTrail = id; _activeTrailId = id; }
+  if (kind === 'map') s.ownedArenas = (s.ownedArenas || []).concat([id]);
+  if (kind === 'card') { s.unlockedCards = getUnlockedCards(s).concat([id]); if (s.cardProgress) delete s.cardProgress[id]; }
+  saveStats(s);
+  econToast('✅ Purchased!' + (kind === 'card' && s.unlockedCards.length === 5 ? '<br><span style="color:#00ffff">⚡ Draft mode unlocked!</span>' : ''), 2200);
+  renderShop();
+}
+
+/* ── Quests screen ── */
+function renderQuests() {
+  const s = loadStats();
+  document.getElementById('quest-coins').textContent = '🪙 ' + (s.coins || 0).toLocaleString();
+  const before = JSON.stringify(s.weekly || null);
+  const w = getWeekly(s);
+  if (JSON.stringify(w) !== before) saveStats(s);
+  const dq = loadQuests();
+  const midnight = new Date(); midnight.setHours(24, 0, 0, 0);
+  const wkMs = Math.max(0, (7 - (new Date().getDay() + 6) % 7) * 86400000 - (Date.now() - new Date().setHours(0, 0, 0, 0)));
+  let h = `<div class="shop-sub">📅 Daily · resets in ${msToHM(midnight - Date.now())}</div>`;
+  h += dq.quests.map(q => `<div class="q-row ${q.done ? 'done' : ''}"><div style="font-size:18px">${q.done ? '✅' : '⬜'}</div><div style="flex:1"><div style="font-size:12px;letter-spacing:1px;color:${q.done ? '#ffe066' : '#ddd'}">${q.text}</div></div><div style="font-size:11px;color:#ffe066">${q.done ? 'CLAIMED' : '+' + q.reward + ' 🪙'}</div></div>`).join('');
+  h += `<div class="shop-sub" style="margin-top:14px">🗓️ Weekly · resets in ${Math.floor(wkMs / 86400000)}d ${Math.floor(wkMs % 86400000 / 3600000)}h</div>`;
+  h += w.quests.map(q => `<div class="q-row ${q.done ? 'done' : ''}"><div style="font-size:18px">${q.done ? '✅' : '⬜'}</div><div style="flex:1"><div style="font-size:12px;letter-spacing:1px;color:${q.done ? '#ffe066' : '#ddd'}">${q.text}</div><div class="q-bar"><div style="width:${q.prog / q.goal * 100}%"></div></div></div><div style="font-size:11px;color:#aaa;min-width:48px;text-align:right">${q.prog}/${q.goal}</div><div style="font-size:11px;color:#ffe066;min-width:70px;text-align:right">${q.done ? 'CLAIMED' : '+' + q.reward + ' 🪙'}</div></div>`).join('');
+  h += `<div class="shop-sub" style="margin-top:14px">💰 Other ways to earn coins</div><div style="font-size:11px;color:#888;line-height:1.7">Win a game <b style="color:#ffe066">+20</b> · Lose <b style="color:#ffe066">+5</b> · Perfect win <b style="color:#ffe066">+25</b> · Unlock an achievement <b style="color:#ffe066">+50</b> · Daily &amp; weekly quests as listed above.<br>Games with Extra Options turned on don't earn coins.</div>`;
+  document.getElementById('quest-body').innerHTML = h;
+}
+
+/* ── Mascot ── */
+const MASCOT_POSES = ['neutral','happy','determined','surprised','cool','sad'];
+let _mascotTimer = null;
+function mascotPoke() {
+  const el = document.getElementById('menu-mascot'); if (!el) return;
+  el.src = 'assets/mascot_' + MASCOT_POSES[1 + Math.floor(Math.random() * 4)] + '.png';
+  clearTimeout(_mascotTimer); _mascotTimer = setTimeout(() => { el.src = 'assets/mascot_neutral.png'; }, 1400);
+}
+let _lastP1Won = null;
+_gameFinishHooks.push(w => { _lastP1Won = w; });
+
+/* ── Navigation hook ── */
+function econNav(id) {
+  if (id === 'gameover') { const m = document.getElementById('go-mascot'); if (m) m.src = 'assets/mascot_' + (_lastP1Won ? 'happy' : 'sad') + '.png'; }
+  if (id === 'menu') { const e = document.getElementById('menu-coins-n'); if (e) e.textContent = (loadStats().coins || 0).toLocaleString(); }
+  if (id === 'shop') { syncActiveSkin(); renderShop(); }
+  if (id === 'quests') renderQuests();
+  if (id === 'settings') renderArenaOptions();
+  if (id === 'mode') {
+    const ok = draftUnlocked();
+    const btn = document.querySelector('.var-btn[data-var="draft"]');
+    if (btn) { btn.textContent = ok ? 'DRAFT (Choose cards)' : `🔒 DRAFT (${getUnlockedCards(loadStats()).length}/5 cards)`; btn.style.opacity = ok ? '' : '.55'; }
+    if (!ok && settings.puVariant === 'draft') { settings.puVariant = 'random'; document.querySelectorAll('.var-btn').forEach(el => el.classList.toggle('selected', el.dataset.var === 'random')); }
+  }
+}
 </script>
 
 <div id="dev-overlay">
