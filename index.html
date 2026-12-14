@@ -3348,8 +3348,8 @@ function applyAfterburnOnBounce(ball, wallY) {
   if (aftStacks <= 0) return;
   const spd = getSpeed(ball);
   if (spd <= 0) return;
-  const boost = 0.20 + aftStacks * 0.05; // +25% stack1, +30% stack2, +35% stack3
-  const cap   = MAX_SPEED * (1 + aftStacks * 0.6);
+  const boost = 0.12 + aftStacks * 0.04; // +16% / +20% / +24% per wall bounce
+  const cap   = MAX_SPEED * (1 + aftStacks * 0.35);
   const newSpd = Math.min(cap, spd * (1 + boost));
   ball.vx = ball.vx / spd * newSpd;
   ball.vy = ball.vy / spd * newSpd;
@@ -3383,7 +3383,7 @@ const DRAFT_CARDS = [
   { id:'overcharge',  rarity:'rare',      icon:'💥', name:'Overcharge',    desc:'Charge shots 50% stronger, cooldown 25% shorter' },
   { id:'deepfreeze',  rarity:'rare',      icon:'🧊', name:'Deep Freeze',   desc:'20/25/30% chance to freeze opponent 0.7/0.9/1.1s on each hit. Frozen paddles are then immune for 4s' },
   { id:'ironwall',    rarity:'rare',      icon:'🛡️', name:'Iron Wall',     desc:'Immune to freezing. Sapper shrinks you half as much' },
-  { id:'afterburn',   rarity:'rare',      icon:'🔥', name:'Afterburn',     desc:'Ball gains +25/30/35% speed on every wall bounce after your hit' },
+  { id:'afterburn',   rarity:'rare',      icon:'🔥', name:'Afterburn',     desc:'Ball gains +16/20/24% speed on every wall bounce after your hit' },
   // ── EPIC ──
   { id:'ricochet',    rarity:'epic',      icon:'🌀', name:'Ricochet',      desc:'Your hit spawns ghost balls going the other way — 1/2/3 per stack' },
   { id:'turbo',       rarity:'epic',      icon:'🚀', name:'Turbo',         desc:'Press D — 1.5× speed + 1.5× charge power for 5s. Cooldown: 18/13/8s per stack' },
@@ -4118,12 +4118,12 @@ function collideBallPaddle(ball, player, pX, isLeft) {
     const sapStacks2 = getPlayerDraftStacks(player, 'sapper');
     const opp2 = player === game.p1 ? game.p2 : game.p1;
 
-    // SYNERGY: Inferno — Afterburn + Speed Boost: hit also boosts speed by extra 20%
+    // SYNERGY: Inferno — Afterburn + Speed Boost: hit also boosts speed by extra 12%
     if (aftStacks2 > 0 && spdStacks2 > 0) {
       const spd = getSpeed(ball);
       if (spd > 0) {
-        const cap = MAX_SPEED * 2.5;
-        const newSpd = Math.min(cap, spd * 1.20);
+        const cap = MAX_SPEED * 2.1;
+        const newSpd = Math.min(cap, spd * 1.12);
         ball.vx = ball.vx / spd * newSpd; ball.vy = ball.vy / spd * newSpd;
         spawnParticles(ball.x, ball.y, '#ff4400', 6, false);
       }
