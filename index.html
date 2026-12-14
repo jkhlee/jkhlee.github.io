@@ -33,6 +33,9 @@ body{background:radial-gradient(ellipse at center,#12122a 0%,#05050f 70%);color:
 .mbs:hover{border-color:#ffffff38;color:#ddd;background:#ffffff10;transform:translateY(-1px)}
 .menu-btn-icon{font-size:14px}
 .menu-mini-row{display:flex;gap:8px;width:100%;margin-top:8px}
+#menu-level{position:absolute;top:48px;left:20px;z-index:5;width:96px;padding:5px 10px 6px;border:1px solid #00ffff55;border-radius:12px;background:#00ffff10;color:#00ffff;font-size:11px;font-weight:800;letter-spacing:1px;cursor:pointer}
+#menu-level .lv-bar{height:4px;background:#ffffff18;border-radius:2px;margin-top:4px;overflow:hidden}
+#menu-level .lv-fill{height:100%;background:linear-gradient(90deg,#00ffff,#44ff99);width:0}
 #menu-coins{position:absolute;top:16px;left:20px;z-index:5;padding:6px 12px;border:1px solid #ffe06655;border-radius:14px;background:#ffe06612;color:#ffe066;font-size:12px;font-weight:800;letter-spacing:1px;cursor:pointer}
 .menu-mini{flex:1;padding:7px 2px;border:1px solid #ffffff12;border-radius:4px;background:#ffffff05;color:#777;font-size:9px;font-weight:700;letter-spacing:1.2px;cursor:pointer;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;transition:all .15s;text-transform:uppercase}
 .menu-mini span{font-size:15px}
@@ -444,6 +447,7 @@ body{background:radial-gradient(ellipse at center,#12122a 0%,#05050f 70%);color:
     <button class="acc-switch-btn" onclick="nav('accounts')">ACCOUNTS</button>
   </div>
   <img id="menu-mascot" src="assets/mascot_neutral.png" alt="Ping" onclick="mascotPoke()" onerror="this.style.display='none'">
+  <div id="menu-level" onclick="nav('levels')" title="Levels & rewards"><span id="menu-level-n">LV 1</span><div class="lv-bar"><div class="lv-fill" id="menu-level-fill"></div></div></div>
   <div id="menu-coins" onclick="nav('shop')" title="Open the shop">🪙 <span id="menu-coins-n">0</span></div>
   <div id="random-reveal">
     <div class="rr-title">🎲 RANDOM MATCH</div>
@@ -760,7 +764,7 @@ body{background:radial-gradient(ellipse at center,#12122a 0%,#05050f 70%);color:
     <!-- Ranked block (locked) -->
     <div id="ranked-block">
       <div style="font-size:9px;letter-spacing:2px;color:#666;margin-bottom:4px">RANKED</div>
-      <div id="st-rank-display" style="font-size:15px;font-weight:700;color:#777">🗑️ Trash</div>
+      <div id="st-rank-display" style="font-size:15px;font-weight:700;color:#777">🔰 Rookie</div>
       <div id="st-rank-sub" style="font-size:9px;color:#666;margin-top:2px">Play Ranked from the main menu</div>
     </div>
   </div>
@@ -778,7 +782,7 @@ body{background:radial-gradient(ellipse at center,#12122a 0%,#05050f 70%);color:
       <div class="stat-row"><span class="stat-key">P1 Wins</span><span class="stat-val" id="st-p1w">0</span></div>
       <div class="stat-row"><span class="stat-key">P2 / AI Wins</span><span class="stat-val" id="st-p2w">0</span></div>
       <div class="stat-row"><span class="stat-key">Best Win Streak</span><span class="stat-val" id="st-streak">0</span></div>
-      <div class="stat-row"><span class="stat-key">God AI Defeated</span><span class="stat-val" id="st-godwins">0</span></div>
+      <div class="stat-row"><span class="stat-key">Impossible AI Defeated</span><span class="stat-val" id="st-godwins">0</span></div>
       <div class="stat-row"><span class="stat-key">Longest Rally</span><span class="stat-val" id="st-rally">0</span></div>
       <div class="stat-row"><span class="stat-key">Max Ball Speed</span><span class="stat-val" id="st-speed">0</span></div>
       <div class="stat-row"><span class="stat-key">Total Points Scored</span><span class="stat-val" id="st-pts">0</span></div>
@@ -967,6 +971,14 @@ body{background:radial-gradient(ellipse at center,#12122a 0%,#05050f 70%);color:
   <div class="econ-head"><div class="screen-title" style="margin:0">📖 STORY MODE</div></div>
   <img id="story-mascot" src="assets/mascot_happy.png" alt="" style="width:120px;margin-top:14px;animation:mascotBob 2s ease-in-out infinite" onerror="this.style.display='none'">
   <div id="story-body" style="width:100%;margin-top:10px"></div>
+</div>
+
+<!-- LEVELS -->
+<div id="screen-levels" class="screen" style="justify-content:flex-start;padding:14px 40px 14px;max-height:600px">
+  <button class="back-btn" onclick="nav('menu')">← BACK</button>
+  <div class="econ-head"><div class="screen-title" style="margin:0">⬆️ LEVELS</div><div class="econ-coins" id="lvl-head">LV 1</div></div>
+  <div id="lvl-summary" style="width:100%;margin-top:8px"></div>
+  <div class="econ-body" id="lvl-body" style="margin-top:8px"></div>
 </div>
 
 <!-- QUESTS -->
@@ -1461,8 +1473,8 @@ const TITLES = [
   { id:'lifer',         name:'The Lifer',       icon:'🔁', color:'#44ddaa', quest:'Play 100 games'                                      },
   { id:'perfectionist', name:'Perfectionist',   icon:'⭐', color:'#ffe066', quest:'Win a perfect game (no points conceded)'             },
   { id:'phoenix',       name:'The Phoenix',     icon:'🔥', color:'#ff6600', quest:'Win after being 5 points down'                      },
-  { id:'godkiller',     name:'God Killer',      icon:'🏆', color:'#ffcc00', quest:'Defeat the God AI'                                  },
-  { id:'godslayer',     name:'God Slayer',      icon:'👹', color:'#ff44aa', quest:'Defeat the God AI 3 times'                          },
+  { id:'godkiller',     name:'Impossible Killer', icon:'🏆', color:'#ffcc00', quest:'Defeat an Impossible AI'                                  },
+  { id:'godslayer',     name:'Impossible Slayer', icon:'👹', color:'#ff44aa', quest:'Defeat an Impossible AI 3 times'                          },
   { id:'onfire',        name:'On Fire',         icon:'🔴', color:'#ff4444', quest:'Win 3 games in a row'                               },
   { id:'unstoppable',   name:'Unstoppable',     icon:'🚀', color:'#aa44ff', quest:'Win 5 games in a row'                               },
   { id:'rallychamp',    name:'Rally Champion',  icon:'🌀', color:'#44ffcc', quest:'Achieve a 30+ hit rally'                            },
@@ -1474,7 +1486,7 @@ const TITLES = [
   { id:'chaosmaster',   name:'Chaos Master',    icon:'🎱', color:'#44ffaa', quest:'Win a Multiball game'                               },
   { id:'theachiever',   name:'The Achiever',    icon:'🌟', color:'#ffaa44', quest:'Unlock 10 achievements'                             },
   { id:'legend',        name:'Legend',          icon:'👑', color:'#ffe066', quest:'Unlock 20 achievements'                             },
-  { id:'ponggod',       name:'PONG GOD',        icon:'🌌', color:'#ffffff', quest:'Unlock every single achievement'                    },
+  { id:'ponggod',       name:'PONG LEGEND',     icon:'🌌', color:'#ffffff', quest:'Unlock every single achievement'                    },
 ];
 
 /* ══════════════════════════════════════════════════════════
@@ -1500,7 +1512,7 @@ const SKINS = [
     pad:['#cc44ff','#6600bb'],             glow:'#aa44ff' },
   { id:'phantom',    name:'Phantom',      icon:'👻', coins:0,   achReq:'perfect',   desc:'Win a perfect game to unlock',
     pad:['#ffffff','#888888'],             glow:'#ffffffaa' },
-  { id:'godslayer',  name:'God Slayer',   icon:'👹', coins:0,   achReq:'beat_god',  desc:'Defeat the God AI to unlock',
+  { id:'godslayer',  name:'Impossible Slayer', icon:'👹', coins:0,   achReq:'beat_god',  desc:'Defeat an Impossible AI to unlock',
     pad:['#ff0044','#880000'],             glow:'#ff0044' },
   { id:'unstoppable',name:'Unstoppable',  icon:'🚀', coins:0,   achReq:'streak_5',  desc:'Win 5 in a row to unlock',
     pad:['#aa44ff','#4400cc'],             glow:'#8822ff' },
@@ -1639,7 +1651,7 @@ function getUnlockedTitles(s, a) {
    Amount varies based on goal difference.
 ══════════════════════════════════════════════════════════ */
 const RANK_TIERS = [
-  { name:'Trash',       div:null,  min:0,    icon:'🗑️',  color:'#777777' },
+  { name:'Rookie',      div:null,  min:0,    icon:'🔰',  color:'#8899aa' },
   { name:'Bronze',      div:'III', min:100,  icon:'🟫',  color:'#cd7f32' },
   { name:'Bronze',      div:'II',  min:250,  icon:'🟫',  color:'#cd7f32' },
   { name:'Bronze',      div:'I',   min:400,  icon:'🟫',  color:'#cd7f32' },
@@ -1658,6 +1670,16 @@ const RANK_TIERS = [
   { name:'Master',      div:null,  min:7000, icon:'🔴',  color:'#ff6644' },
   { name:'Grandmaster', div:null,  min:9000, icon:'👑',  color:'#ffe066' },
 ];
+
+/* Difficulty → reward multiplier (easy:medium:hard:impossible = 3:4:5:10) */
+const DIFF_MULT = { easy:3, medium:4, hard:5, god:10 };
+function diffLabel(d) { return d === 'god' ? 'impossible' : d; }
+function opponentMult() {
+  const o = game.opponent;
+  if (DIFF_MULT[o]) return DIFF_MULT[o];
+  const b = (typeof BOTS !== 'undefined') ? BOTS.find(x => x.id === o) : null;
+  return (b && DIFF_MULT[b.diff]) || 4; // 2-player / unknown → medium
+}
 
 function getRankInfo(rankXp) {
   let idx = 0;
@@ -1725,8 +1747,8 @@ const ACHIEVEMENTS = [
   { id:'pts_1000',       icon:'🔮', name:'Point Machine',     desc:'Score 1000 total points'                 },
 
   /* ── AI KILLS ── */
-  { id:'beat_god',       icon:'🏆', name:'Untouchable',       desc:'Beat the God AI'                         },
-  { id:'beat_god_3',     icon:'👹', name:'God Slayer',         desc:'Beat the God AI 3 times'                 },
+  { id:'beat_god',       icon:'🏆', name:'Untouchable',       desc:'Beat an Impossible AI'                         },
+  { id:'beat_god_3',     icon:'👹', name:'Impossible Slayer',   desc:'Beat an Impossible AI 3 times'                 },
 
   /* ── BOT HUNTERS ── */
   { id:'beat_bob',       icon:'🧢', name:'Better Than Bob',   desc:'Beat Bob in a game'                      },
@@ -1762,7 +1784,7 @@ const ACHIEVEMENTS = [
   /* ── META ── */
   { id:'theachiever',    icon:'🌟', name:'The Achiever',      desc:'Unlock 15 achievements'                  },
   { id:'legend',         icon:'👑', name:'Legend',            desc:'Unlock 25 achievements'                  },
-  { id:'ponggod',        icon:'🌌', name:'PONG GOD',          desc:'Unlock every achievement'                },
+  { id:'ponggod',        icon:'🌌', name:'PONG LEGEND',       desc:'Unlock every achievement'                },
 ];
 
 /* ════════════════════════════════════════════════════════════
@@ -1918,6 +1940,7 @@ function renderStatsScreen() {
   // ── XP ─────────────────────────────────────────
   const totalXp = s.xp || 0;
   document.getElementById('st-xp-total').textContent = totalXp.toLocaleString();
+  if (typeof levelInfo === 'function') { const li = levelInfo(totalXp); document.getElementById('st-xp-total').textContent = totalXp.toLocaleString() + '  ·  LV ' + li.level; }
   document.getElementById('st-xp-sub').textContent =
     totalXp === 0 ? 'Keep playing to earn more XP'
     : `${totalXp >= 1000 ? (totalXp/1000).toFixed(1)+'k' : totalXp} XP earned across all games`;
@@ -2190,7 +2213,7 @@ function renderModeBotGrid() {
     <div class="bot-card ${_selectedBot && b.id === _selectedBot.id ? 'bot-selected' : ''}" onclick="selectModeBot('${b.id}')">
       <div style="font-size:24px">${b.emoji}</div>
       <div style="font-size:10px;font-weight:800;letter-spacing:1px;color:${_selectedBot && b.id===_selectedBot.id?'#00ffff':'#aaa'};margin:3px 0">${b.name.toUpperCase()}</div>
-      <div style="font-size:8px;color:#555;letter-spacing:1px;text-transform:uppercase">${b.diff}</div>
+      <div style="font-size:8px;color:#555;letter-spacing:1px;text-transform:uppercase">${diffLabel(b.diff)} · ×${DIFF_MULT[b.diff]||4}</div>
     </div>
   `).join('');
   const dEl = document.getElementById('mode-bot-desc');
@@ -4193,14 +4216,16 @@ function endGame(winner) {
   // XP + Coin calculation
   let xpGained = 0, coinsGained = 0;
   if (!hasExtraOptions()) {
-    xpGained   += p1Won ? 100 : 20;
-    coinsGained += p1Won ? 20  : 5;
-    xpGained   += (game.p1.score || 0) * 5;
-    xpGained   += game.newAchievements.length * 50;
-    if (p1Won && game.p2.score === 0) { xpGained += 75; coinsGained += 25; } // perfect bonus
-    if (p1Won && game.opponent === 'god') xpGained += 50;
+    const M = opponentMult();                         // 3 / 4 / 5 / 10
+    xpGained    += p1Won ? M * 20 : M * 4;             // win 60/80/100/200, loss 12/16/20/40
+    coinsGained += p1Won ? M * 5  : Math.ceil(M * 1.25);  // win 15/20/25/50, loss 4/5/7/13
+    xpGained    += (game.p1.score || 0) * M;           // per point scored
+    xpGained    += game.newAchievements.length * 50;
+    if (p1Won && game.p2.score === 0) { xpGained += M * 15; coinsGained += M * 5; } // perfect bonus
     if (game.mode === 'survival') xpGained += 30;
-    st.xp    = (st.xp    || 0) + xpGained;
+    const _oldXp = st.xp || 0;
+    st.xp    = _oldXp + xpGained;
+    game._lvlUps = (typeof levelUpCheck === 'function') ? levelUpCheck(st, _oldXp, st.xp) : [];
     st.coins = (st.coins || 0) + coinsGained;
   }
 
@@ -4335,7 +4360,7 @@ function endGame(winner) {
       const achsAfter   = loadAch();
       const titlesAfter = getUnlockedTitles(st, achsAfter);
       // Build a quick display of how many titles are now unlocked
-      xpEl.innerHTML = `<div class="xp-gain-badge">+${xpGained} XP  ·  <span style="color:#ffe066">🪙 +${coinsGained} coins</span></div>`;
+      xpEl.innerHTML = `<div class="xp-gain-badge">+${xpGained} XP  ·  <span style="color:#ffe066">🪙 +${coinsGained} coins</span></div>` + ((game._lvlUps && game._lvlUps.length) ? `<div class="xp-gain-badge" style="color:#44ff99;margin-top:4px">⬆️ LEVEL ${game._lvlUps[game._lvlUps.length-1].level}! ${game._lvlUps.map(u => u.text).join(' · ')}</div>` : '');
     } else {
       xpEl.innerHTML = `<div class="xp-gain-badge" style="color:#555">No XP earned (Extra Options active)</div>`;
     }
@@ -6032,7 +6057,7 @@ function renderBotRoster() {
     <div class="bot-card ${b.id === _selectedBot.id ? 'bot-selected' : ''}" onclick="selectBot('${b.id}')">
       <div style="font-size:28px">${b.emoji}</div>
       <div style="font-size:11px;font-weight:800;letter-spacing:2px;color:${b.id===_selectedBot.id?'#00ffff':'#aaa'};margin:4px 0">${b.name.toUpperCase()}</div>
-      <div style="font-size:9px;color:#555;letter-spacing:1px;text-transform:uppercase">${b.diff}</div>
+      <div style="font-size:9px;color:#555;letter-spacing:1px;text-transform:uppercase">${diffLabel(b.diff)} · ×${DIFF_MULT[b.diff]||4}</div>
     </div>
   `).join('');
   const selBot = BOTS.find(b => b.id === _selectedBot.id);
@@ -6640,6 +6665,64 @@ function renderQuests() {
   document.getElementById('quest-body').innerHTML = h;
 }
 
+/* ── Levels & XP ──
+   Total XP (stats.xp) → level. XP to go from level L to L+1 = 100 + 50·(L-1). Max level 50.
+   Every level pays coins; milestone levels also unlock skins / trails / maps / cards. */
+const MAX_LEVEL = 50;
+const levelStart = L => 100 * (L - 1) + 25 * (L - 1) * (L - 2);  // total XP needed to reach level L
+function levelInfo(xp) {
+  let L = 1; while (L < MAX_LEVEL && xp >= levelStart(L + 1)) L++;
+  const base = levelStart(L), next = L < MAX_LEVEL ? levelStart(L + 1) : null;
+  return { level: L, into: xp - base, need: next ? next - base : 0, pct: next ? Math.min(100, (xp - base) / (next - base) * 100) : 100 };
+}
+const LEVEL_UNLOCKS = {
+  3:{trail:'ember'}, 5:{card:'frenzy'}, 7:{skin:'candy'}, 9:{card:'blinder'}, 10:{map:'crossfire'},
+  12:{trail:'frost'}, 14:{card:'heavyhitter'}, 15:{skin:'sunset'}, 18:{card:'timewarp'}, 20:{map:'pinball'},
+  22:{trail:'toxic'}, 25:{skin:'circuit'}, 28:{card:'deepfreeze'}, 30:{map:'orbit'}, 33:{trail:'stardust'},
+  35:{card:'ricochet'}, 38:{skin:'sakura'}, 40:{map:'fortress'}, 43:{trail:'rainbow'}, 45:{card:'magnetism'},
+  48:{skin:'aurora'}, 50:{map:'blackhole', skin:'voidwalker'},
+};
+const levelCoins = L => 20 + 5 * L;
+function lvlRewardText(L) {
+  const u = LEVEL_UNLOCKS[L] || {}, bits = ['🪙 ' + levelCoins(L)];
+  if (u.skin) bits.push('🎨 ' + (SKINS.find(x => x.id === u.skin) || {}).name + ' skin');
+  if (u.trail) bits.push('☄️ ' + (TRAIL_DEFS.find(x => x.id === u.trail) || {}).name + ' trail');
+  if (u.map) bits.push('🗺️ ' + (ARENA_DEFS.find(x => x.id === u.map) || {}).name + ' map');
+  if (u.card) { const c = DRAFT_CARDS.find(x => x.id === u.card); bits.push('🃏 ' + (c ? c.name : u.card) + ' card'); }
+  return bits.join(' · ');
+}
+// Called from endGame with the live stats object; grants rewards for every level crossed.
+function levelUpCheck(st, oldXp, newXp) {
+  const a = levelInfo(oldXp).level, b = levelInfo(newXp).level, out = [];
+  for (let L = a + 1; L <= b; L++) {
+    const u = LEVEL_UNLOCKS[L] || {};
+    st.coins = (st.coins || 0) + levelCoins(L);
+    if (u.skin && !(st.ownedSkins || []).includes(u.skin)) st.ownedSkins = (st.ownedSkins || []).concat([u.skin]);
+    if (u.trail && !(st.ownedTrails || []).includes(u.trail)) st.ownedTrails = (st.ownedTrails || []).concat([u.trail]);
+    if (u.map && !(st.ownedArenas || []).includes(u.map)) st.ownedArenas = (st.ownedArenas || []).concat([u.map]);
+    if (u.card && !getUnlockedCards(st).includes(u.card)) st.unlockedCards = getUnlockedCards(st).concat([u.card]);
+    out.push({ level: L, text: lvlRewardText(L) });
+  }
+  if (out.length) setTimeout(() => econToast(`⬆️ <b>LEVEL ${b}!</b><br>${out.map(o => o.text).join('<br>')}`, 4500), 1500);
+  return out;
+}
+function refreshLevelPill() {
+  const li = levelInfo(loadStats().xp || 0);
+  const n = document.getElementById('menu-level-n'), f = document.getElementById('menu-level-fill');
+  if (n) n.textContent = 'LV ' + li.level; if (f) f.style.width = li.pct + '%';
+}
+function renderLevels() {
+  const xp = loadStats().xp || 0, li = levelInfo(xp);
+  document.getElementById('lvl-head').textContent = 'LV ' + li.level;
+  document.getElementById('lvl-summary').innerHTML = `<div class="q-row" style="flex-direction:column;align-items:stretch;gap:5px"><div style="display:flex;justify-content:space-between;font-size:12px;color:#ddd"><b style="color:#00ffff;letter-spacing:2px">LEVEL ${li.level}</b><span style="color:#889">${li.need ? li.into + ' / ' + li.need + ' XP to level ' + (li.level + 1) : 'MAX LEVEL'}</span></div><div style="height:7px;background:#ffffff18;border-radius:4px;overflow:hidden"><div style="height:100%;width:${li.pct}%;background:linear-gradient(90deg,#00ffff,#44ff99)"></div></div><div style="font-size:10px;color:#778">Earn XP from every game: Easy ×3 · Medium ×4 · Hard ×5 · Impossible ×10</div></div>`;
+  let h = '';
+  for (let L = 2; L <= MAX_LEVEL; L++) {
+    const done = li.level >= L, special = !!LEVEL_UNLOCKS[L];
+    h += `<div class="q-row ${done ? 'done' : ''}" style="${special && !done ? 'border-color:#00ffff44' : ''}"><div style="font-size:15px;font-weight:900;color:${done ? '#ffe066' : '#667'};min-width:44px">LV ${L}</div><div style="flex:1;font-size:11px;color:${done ? '#ddd' : special ? '#9cf' : '#889'}">${lvlRewardText(L)}</div><div style="font-size:14px">${done ? '✅' : '🔒'}</div></div>`;
+  }
+  document.getElementById('lvl-body').innerHTML = h;
+}
+
 /* ── Story mode shell ── (STORY.chapters is empty until the story is written) */
 const STORY = { title:'Ping\'s Big Adventure', chapters:[] };
 function renderStory() {
@@ -6669,10 +6752,11 @@ _gameFinishHooks.push(w => { _lastP1Won = w; });
 function econNav(id) {
   if (typeof onlNav === 'function') { try { onlNav(id); } catch(e) { console.warn('onlNav', e); } }
   if (id === 'gameover') { const m = document.getElementById('go-mascot'); if (m) m.src = 'assets/mascot_' + (_lastP1Won ? 'happy' : 'sad') + '.png'; }
-  if (id === 'menu') { const e = document.getElementById('menu-coins-n'); if (e) e.textContent = (loadStats().coins || 0).toLocaleString(); }
+  if (id === 'menu') { refreshLevelPill(); const e = document.getElementById('menu-coins-n'); if (e) e.textContent = (loadStats().coins || 0).toLocaleString(); }
   if (id === 'shop') { syncActiveSkin(); renderShop(); }
   if (id === 'quests') renderQuests();
   if (id === 'story') renderStory();
+  if (id === 'levels') renderLevels();
   if (id === 'settings') renderArenaOptions();
   if (id === 'mode') {
     const ok = draftUnlocked();
