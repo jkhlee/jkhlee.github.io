@@ -1,0 +1,10 @@
+{
+  "name": "PONG+ Advanced Edition",
+  "short_name": "PONG+",
+  "start_url": "./index.html",
+  "display": "fullscreen",
+  "orientation": "landscape",
+  "background_color": "#05050f",
+  "theme_color": "#05050f",
+  "icons": [{ "src": "assets/mascot_happy.png", "sizes": "256x256", "type": "image/png", "purpose": "any" }]
+}

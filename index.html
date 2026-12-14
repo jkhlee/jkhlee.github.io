@@ -2,7 +2,15 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="PONG+">
+<meta name="theme-color" content="#05050f">
+<meta name="format-detection" content="telephone=no">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="assets/mascot_happy.png">
 <title>PONG+ Advanced Edition</title>
 <!-- Supabase SDK -->
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
@@ -352,6 +360,16 @@ body{background:radial-gradient(ellipse at center,#12122a 0%,#05050f 70%);color:
 #mc-slide-thumb{position:absolute;left:50%;transform:translateX(-50%);width:28px;height:28px;border-radius:50%;background:#00ffff44;border:2px solid #00ffff88;transition:top .05s;pointer-events:none;top:50%}
 /* Charge button — right side */
 #mc-charge-btn{border-radius:50%;border:2.5px solid #ff990066;background:#ff990012;color:#ff9900;font-size:20px;display:flex;align-items:center;justify-content:center;-webkit-tap-highlight-color:transparent;touch-action:none;transition:background .08s,border-color .08s}
+#mc-right{flex-direction:column;gap:12px;padding-right:env(safe-area-inset-right,0px)}
+#mc-left{padding-left:env(safe-area-inset-left,0px)}
+.mc-abil{border-radius:50%;display:none;align-items:center;justify-content:center;font-size:20px;-webkit-tap-highlight-color:transparent;touch-action:none;transition:background .1s,opacity .2s;user-select:none}
+#mc-turbo{border:2.5px solid #ff880077;background:#ff880014;color:#ff8800}
+#mc-nova{border:2.5px solid #ff44ff77;background:#ff44ff14;color:#ff66ff}
+#mc-turbo.cool,#mc-nova.cool{opacity:.35}
+#mc-turbo.live{background:#ff880055;box-shadow:0 0 16px #ff8800aa}
+#mc-nova.live{background:#ff44ff55;box-shadow:0 0 16px #ff44ffaa}
+#mc-pause{position:absolute;top:calc(8px + env(safe-area-inset-top,0px));width:38px;height:38px;border-radius:50%;border:1.5px solid #ffffff44;background:#ffffff10;color:#ddd;font-size:15px;display:flex;align-items:center;justify-content:center;pointer-events:auto;touch-action:none;-webkit-tap-highlight-color:transparent}
+html,body{overscroll-behavior:none;-webkit-touch-callout:none}
 #mc-charge-btn.pressed{background:#ff990033;border-color:#ff9900;box-shadow:0 0 16px #ff990066}
 /* 2P mode shows second slide on right */
 #mc-right.p2-mode #mc-charge-btn{display:none}
@@ -1047,6 +1065,7 @@ body{background:radial-gradient(ellipse at center,#12122a 0%,#05050f 70%);color:
 
 <!-- Mobile touch controls — shown only during gameplay on touch+landscape -->
 <div id="mobile-controls">
+  <div id="mc-pause" aria-label="Pause">⏸</div>
   <!-- Left: P1 vertical slide zone -->
   <div id="mc-left">
     <div id="mc-slide-zone">
@@ -1057,6 +1076,8 @@ body{background:radial-gradient(ellipse at center,#12122a 0%,#05050f 70%);color:
   </div>
   <!-- Right: charge button (1P) or P2 slide (2P) -->
   <div id="mc-right">
+    <div id="mc-turbo" class="mc-abil" aria-label="Turbo">🚀</div>
+    <div id="mc-nova" class="mc-abil" aria-label="Supernova">💥</div>
     <div id="mc-charge-btn">⚡</div>
     <div id="mc-p2-slide" style="display:none">
       <div id="mc-p2-slide-zone" style="position:relative;border-radius:40px;border:1.5px solid #ff660033;background:#ff660008;display:flex;flex-direction:column;align-items:center;justify-content:space-between;padding:16px 0;overflow:hidden;height:80vh;height:80dvh">
@@ -1603,6 +1624,18 @@ const SKINS = [
   { id:'voidwalker', name:'Void Walker',  icon:'🕳️', coins:900, achReq:null, desc:'A hole in reality with a purple halo',
     pad:['#2a0050','#000000'],             glow:'#b000ff' },
   { id:'glitch',     name:'Glitch',       icon:'📺', coins:1000,achReq:null, desc:'Flickers between cyan and magenta', anim:'glitch',
+    pad:null,                              glow:null },
+  { id:'mint',       name:'Mint Choc',    icon:'🍫', coins:250, achReq:null, desc:'Cool mint over dark chocolate',
+    pad:['#9bffd9','#4b2a1c'],             glow:'#6bffc4' },
+  { id:'bubblegum',  name:'Bubblegum',    icon:'🫧', coins:300, achReq:null, desc:'Pink and electric blue swirl',
+    pad:['#ff8fd8','#4da6ff'],             glow:'#ff8fd8' },
+  { id:'obsidian',   name:'Obsidian',     icon:'🪨', coins:450, achReq:null, desc:'Volcanic glass with a red edge',
+    pad:['#2b2b3a','#0b0b12'],             glow:'#ff3a3a' },
+  { id:'sunburst',   name:'Sunburst',     icon:'☀️', coins:650, achReq:null, desc:'Pulses between gold and white-hot', anim:'sunburst',
+    pad:null,                              glow:null },
+  { id:'plasma',     name:'Plasma',       icon:'⚛️', coins:800, achReq:null, desc:'Crackling electric violet and cyan', anim:'plasma',
+    pad:null,                              glow:null },
+  { id:'ghostly',    name:'Ghostly',      icon:'👻', coins:750, achReq:null, desc:'A pale spirit that fades in and out', anim:'ghostly',
     pad:null,                              glow:null },
 ];
 
@@ -3007,6 +3040,18 @@ function buildObstacles(arena) {
       { type:'rect', x:W*0.62-6, y:H*0.2, w:12, h:80, vy:1.8,  minY:40, maxY:H-40, color:'#55aaff' },
     ];
   }
+  else if (arena === 'pillars') {
+    return [ circ(W*0.40, H*0.30, 15, '#88aaff'), circ(W*0.40, H*0.70, 15, '#88aaff'), circ(W*0.50, CY, 17, '#ffe066'),
+             circ(W*0.60, H*0.30, 15, '#ff88aa'), circ(W*0.60, H*0.70, 15, '#ff88aa') ];
+  } else if (arena === 'windmill') {
+    return [0, 1, 2, 3].map(k => circ(CX, CY, 17, ['#ff6688','#66ddff','#ffe066','#88ff99'][k], { orbit:{ cx:CX, cy:CY, rad:95, a:k * Math.PI / 2, spd:0.018 } }));
+  } else if (arena === 'maze') {
+    return [
+      { type:'rect', x:W*0.34-6, y:40,      w:12, h:H*0.46, vy:0, minY:0, maxY:H, color:'#44ffcc' },
+      { type:'rect', x:W*0.66-6, y:H-40-H*0.46, w:12, h:H*0.46, vy:0, minY:0, maxY:H, color:'#ff66cc' },
+      circ(CX, CY, 16, '#ffe066'),
+    ];
+  }
   return []; // classic + blackhole (gravity only)
 }
 function initObstacles() {
@@ -3332,7 +3377,7 @@ const DRAFT_CARDS = [
   // ── RARE ──
   { id:'timewarp',    rarity:'rare',      icon:'⏳', name:'Time Warp',     desc:'Ball slows to half-speed for 2–2.5s. Each stack widens the random range' },
   { id:'overcharge',  rarity:'rare',      icon:'💥', name:'Overcharge',    desc:'Charge shots 50% stronger, cooldown 25% shorter' },
-  { id:'deepfreeze',  rarity:'rare',      icon:'🧊', name:'Deep Freeze',   desc:'40/50/60% chance to freeze opponent 1.5/2/2.5s on each hit' },
+  { id:'deepfreeze',  rarity:'rare',      icon:'🧊', name:'Deep Freeze',   desc:'20/25/30% chance to freeze opponent 0.7/0.9/1.1s on each hit. Frozen paddles are then immune for 4s' },
   { id:'afterburn',   rarity:'rare',      icon:'🔥', name:'Afterburn',     desc:'Ball gains +25/30/35% speed on every wall bounce after your hit' },
   // ── EPIC ──
   { id:'ricochet',    rarity:'epic',      icon:'🌀', name:'Ricochet',      desc:'Your hit spawns ghost balls going the other way — 1/2/3 per stack' },
@@ -3410,7 +3455,7 @@ function applyRandomPU(type, ball) {
   switch(type) {
     case 'bigPaddle': bene.randBigPaddle++; recalcPaddleHeight(); break;
     case 'shrink':    vic.randShrink++;     recalcPaddleHeight(); break;
-    case 'freeze':    vic.frozenFor = 2.5; break;
+    case 'freeze':    if (!(vic.freezeImmune > 0)) { vic.frozenFor = 1.2; vic.freezeImmune = 5; } break;
     case 'ghostBall': bene.randGhostBall++; ball.ghostTimer = 2.5; break;
     case 'fastBall':  bene.randFastBall++;  ball.vx *= 1.6; ball.vy *= 1.4; clampSpeed(ball); break;
   }
@@ -3949,8 +3994,8 @@ function collideBallPaddle(ball, player, pX, isLeft) {
     const freezeOwner = ball._lastHitter;
     if (freezeOwner) {
       const fStacks = getPlayerDraftStacks(freezeOwner, 'deepfreeze');
-      if (fStacks > 0 && player.frozenFor <= 0 && Math.random() < 0.40 + (fStacks - 1) * 0.10) {
-        player.frozenFor = 1.5 + (fStacks - 1) * 0.5;
+      if (fStacks > 0 && player.frozenFor <= 0 && !(player.freezeImmune > 0) && Math.random() < 0.20 + (fStacks - 1) * 0.05) {
+        player.frozenFor = 0.7 + (fStacks - 1) * 0.2; player.freezeImmune = player.frozenFor + 4;
         spawnParticles(player === game.p1 ? 26 : W-26, player.y, '#44aaff', 10, true);
       }
     }
@@ -4033,11 +4078,11 @@ function collideBallPaddle(ball, player, pX, isLeft) {
       ball.slowTimer = warpMin + Math.random() * (warpStacks * 0.5);
     }
 
-    // Deep Freeze: 40% base chance (+10% per stack), 1.5s base duration (+0.5s per stack)
+    // Deep Freeze (nerfed): 20% base chance (+5%/stack), 0.7s (+0.2s/stack), 4s immunity afterwards
     const opp = player === game.p1 ? game.p2 : game.p1;
     const freezeStacks = getPlayerDraftStacks(player, 'deepfreeze');
-    if (freezeStacks > 0 && opp.frozenFor <= 0 && Math.random() < 0.40 + (freezeStacks - 1) * 0.10) {
-      opp.frozenFor = 1.5 + (freezeStacks - 1) * 0.5;
+    if (freezeStacks > 0 && opp.frozenFor <= 0 && !(opp.freezeImmune > 0) && Math.random() < 0.20 + (freezeStacks - 1) * 0.05) {
+      opp.frozenFor = 0.7 + (freezeStacks - 1) * 0.2; opp.freezeImmune = opp.frozenFor + 4;
       spawnParticles(opp === game.p1 ? 26 : W-26, opp.y, '#44aaff', 10, true);
     }
 
@@ -4883,6 +4928,8 @@ function update(dt) {
   clampP(p1); clampP(p2);
 
   // Frozen timers
+  if (p1.freezeImmune > 0) p1.freezeImmune -= dt/60;
+  if (p2.freezeImmune > 0) p2.freezeImmune -= dt/60;
   if (p1.frozenFor > 0) p1.frozenFor -= dt/60;
   if (p2.frozenFor > 0) p2.frozenFor -= dt/60;
 
@@ -5721,6 +5768,24 @@ document.addEventListener('touchstart', _unlockAudio, { once: true });
     if (game.running && !game.paused) doRelease(game.p1);
   }, { passive: false });
   chargeBtn.addEventListener('touchcancel',e => { game.keys[controls.p1Charge] = false; chargeBtn.classList.remove('pressed'); }, { passive: false });
+
+  // ── Ability buttons: Turbo / Supernova / Pause ─────────────
+  const turboBtn = document.getElementById('mc-turbo'), novaBtn = document.getElementById('mc-nova'), pauseBtn = document.getElementById('mc-pause');
+  const tap = (el, fn) => { el.addEventListener('touchstart', e => { e.preventDefault(); e.stopPropagation(); fn(); }, { passive: false }); };
+  tap(turboBtn, () => { if (game.running && !game.paused) activateTurbo(game.p1); });
+  tap(novaBtn,  () => { if (game.running && !game.paused) activateSupernova(game.p1); });
+  tap(pauseBtn, () => { if (game._onlineHost || game._onlineGuest) toggleLeavePrompt(); else pauseGame(); });
+  function refreshAbilityButtons() {
+    const inPU = game.mode === 'powerup' && game.opponent !== '2p' && game.running;
+    const hasT = inPU && getPlayerDraftStacks(game.p1, 'turbo') > 0, hasN = inPU && getPlayerDraftStacks(game.p1, 'supernova') > 0;
+    turboBtn.style.display = hasT ? 'flex' : 'none'; novaBtn.style.display = hasN ? 'flex' : 'none';
+    turboBtn.classList.toggle('live', hasT && game.p1.turboTimer > 0);
+    turboBtn.classList.toggle('cool', hasT && game.p1.turboTimer <= 0 && game.p1.turboCooldown > 0);
+    novaBtn.classList.toggle('live', hasN && !!game.p1.snovaArmed);
+    novaBtn.classList.toggle('cool', hasN && !game.p1.snovaArmed && game.p1.supernovaCooldown > 0);
+    const sz = chargeBtn.style.width; turboBtn.style.width = turboBtn.style.height = novaBtn.style.width = novaBtn.style.height = sz;
+  }
+  setInterval(() => { if (mc.style.display !== 'none') refreshAbilityButtons(); }, 200);
 
   // ── P2 slide zone (2P mode) ────────────────────────────────
   let p2TouchId = null;
@@ -6583,6 +6648,9 @@ const ARENA_DEFS = [
   { id:'orbit',     name:'Orbit Station',  price:500, desc:'Bumpers circling the court.' },
   { id:'fortress',  name:'Fortress',       price:600, desc:'Walls guard each side. Bank shots only.' },
   { id:'blackhole', name:'Black Hole',     price:900, desc:'A gravity well bends every shot.' },
+  { id:'pillars',   name:'Pillar Pit',     price:350, desc:'A staggered forest of stone pillars.' },
+  { id:'windmill',  name:'Windmill',       price:550, desc:'Four bumpers sweep around the centre.' },
+  { id:'maze',      name:'Neon Maze',      price:650, desc:'S-shaped walls force clever angles.' },
 ];
 function ownedArenaList() {
   const s = loadStats();
@@ -6620,6 +6688,11 @@ const TRAIL_DEFS = [
   { id:'stardust',name:'Stardust', icon:'✨', price:350, desc:'Twinkling golden stars.' },
   { id:'sakura',  name:'Sakura',   icon:'🌸', price:400, desc:'Petals drift behind the ball.' },
   { id:'rainbow', name:'Rainbow',  icon:'🌈', price:450, desc:'A full-spectrum ribbon.' },
+  { id:'comet',     name:'Comet',     icon:'☄️', price:250, desc:'A blazing white-blue tail with sparks.' },
+  { id:'confetti',  name:'Confetti',  icon:'🎉', price:300, desc:'Party colours tumble out behind you.' },
+  { id:'lightning', name:'Lightning', icon:'⚡', price:350, desc:'Jagged electric arcs follow the ball.' },
+  { id:'shadow',    name:'Shadow',    icon:'🌑', price:400, desc:'Dark afterimages that bleed purple.' },
+  { id:'hearts',    name:'Hearts',    icon:'💖', price:500, desc:'Little hearts float away from every hit.' },
 ];
 function drawCustomTrail(id, t, frac, i, size, alpha) {
   ctx.globalAlpha = Math.min(1, alpha * 1.4);
@@ -6648,6 +6721,23 @@ function drawCustomTrail(id, t, frac, i, size, alpha) {
   } else if (id === 'sakura') {
     ctx.fillStyle = i % 2 ? '#ffb3d9' : '#ff7fbf';
     ctx.beginPath(); ctx.ellipse(x + Math.sin(i) * 3, y + Math.cos(i * 1.3) * 3, size * 1.5, size * 0.8, i * 0.8, 0, Math.PI * 2); ctx.fill();
+  } else if (id === 'comet') {
+    ctx.fillStyle = `rgb(${Math.floor(180 + frac * 75)},${Math.floor(210 + frac * 45)},255)`;
+    ctx.beginPath(); ctx.arc(x, y, size * (0.5 + frac * 1.1), 0, Math.PI * 2); ctx.fill();
+    if (i % 4 === 0) { ctx.fillStyle = '#ffd27a'; ctx.fillRect(x + Math.sin(i * 5) * 6, y + Math.cos(i * 3) * 6, 2, 2); }
+  } else if (id === 'confetti') {
+    ctx.fillStyle = `hsl(${(i * 67) % 360},95%,62%)`;
+    ctx.save(); ctx.translate(x + Math.sin(i * 1.7) * 5, y + Math.cos(i * 2.1) * 5); ctx.rotate(i * 1.3 + Date.now() / 300);
+    ctx.fillRect(-size * 0.9, -size * 0.45, size * 1.8, size * 0.9); ctx.restore();
+  } else if (id === 'lightning') {
+    ctx.strokeStyle = i % 2 ? '#ffffff' : '#7fd4ff'; ctx.lineWidth = 1.6; ctx.shadowBlur = 8; ctx.shadowColor = '#7fd4ff';
+    ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x + Math.sin(i * 9.1) * 9, y + Math.cos(i * 7.3) * 9); ctx.lineTo(x + Math.sin(i * 4.2) * 4, y + Math.cos(i * 5.9) * 14); ctx.stroke(); ctx.shadowBlur = 0;
+  } else if (id === 'shadow') {
+    ctx.fillStyle = i % 3 ? '#1a0a2e' : '#7a2cff';
+    ctx.beginPath(); ctx.arc(x, y, size * 1.3, 0, Math.PI * 2); ctx.fill();
+  } else if (id === 'hearts') {
+    if (i % 3 === 0) { ctx.fillStyle = i % 2 ? '#ff5fa2' : '#ff9ac8'; const s = Math.max(3, size * 1.2); ctx.save(); ctx.translate(x, y - (1 - frac) * 6); ctx.beginPath();
+      ctx.moveTo(0, s * 0.35); ctx.bezierCurveTo(-s, -s * 0.4, -s * 0.5, -s, 0, -s * 0.4); ctx.bezierCurveTo(s * 0.5, -s, s, -s * 0.4, 0, s * 0.35); ctx.fill(); ctx.restore(); }
   } else if (id === 'rainbow') {
     ctx.fillStyle = `hsl(${(i * 22 + Date.now() / 6) % 360},100%,60%)`;
     ctx.beginPath(); ctx.arc(x, y, size * 1.2, 0, Math.PI * 2); ctx.fill();
@@ -6659,6 +6749,9 @@ function animSkinColors(k) {
   const t = Date.now();
   if (k === 'lava') { const p = (Math.sin(t / 260) + 1) / 2; return { c1:`hsl(${12 + p * 18},100%,${52 + p * 10}%)`, c2:`hsl(${p * 8},90%,${22 + p * 8}%)`, glow:`hsl(${15 + p * 15},100%,55%)` }; }
   if (k === 'aurora') { const h = 170 + 90 * Math.sin(t / 900); return { c1:`hsl(${h},100%,62%)`, c2:`hsl(${h + 70},90%,45%)`, glow:`hsl(${h + 30},100%,60%)` }; }
+  if (k === 'sunburst') { const p = (Math.sin(t / 340) + 1) / 2; return { c1:`hsl(${44 + p * 6},100%,${58 + p * 32}%)`, c2:`hsl(${28 - p * 6},100%,${45 + p * 8}%)`, glow:`hsl(${42},100%,${55 + p * 25}%)` }; }
+  if (k === 'plasma')   { const p = (Math.sin(t / 150) + Math.sin(t / 230)) / 4 + 0.5; return { c1:`hsl(${270 - p * 90},100%,${55 + p * 15}%)`, c2:`hsl(${190 + p * 40},100%,50%)`, glow:`hsl(${230 - p * 40},100%,65%)` }; }
+  if (k === 'ghostly')  { const p = (Math.sin(t / 700) + 1) / 2; return { c1:`hsl(210,40%,${72 + p * 22}%)`, c2:`hsl(250,30%,${35 + p * 20}%)`, glow:`hsl(220,60%,${70 + p * 20}%)` }; }
   if (k === 'glitch') { const f = Math.floor(t / 90) % 7; return (f === 3 || f === 5) ? { c1:'#ff00ff', c2:'#00ffff', glow:'#ff00ff' } : { c1:'#00ffff', c2:'#ff00ff', glow:'#00ffff' }; }
   return null;
 }
@@ -6856,7 +6949,7 @@ function levelInfo(xp) {
 const LEVEL_UNLOCKS = {
   3:{trail:'ember'}, 5:{card:'frenzy'}, 7:{skin:'candy'}, 9:{card:'blinder'}, 10:{map:'crossfire'},
   12:{trail:'frost'}, 14:{card:'heavyhitter'}, 15:{skin:'sunset'}, 18:{card:'timewarp'}, 20:{map:'pinball'},
-  22:{trail:'toxic'}, 25:{skin:'circuit'}, 28:{card:'deepfreeze'}, 30:{map:'orbit'}, 33:{trail:'stardust'},
+  6:{map:'pillars'}, 11:{skin:'mint'}, 16:{trail:'comet'}, 22:{trail:'toxic'}, 24:{map:'windmill'}, 26:{skin:'bubblegum'}, 31:{trail:'confetti'}, 36:{map:'maze'}, 41:{skin:'obsidian'}, 46:{trail:'hearts'}, 25:{skin:'circuit'}, 28:{card:'deepfreeze'}, 30:{map:'orbit'}, 33:{trail:'stardust'},
   35:{card:'ricochet'}, 38:{skin:'sakura'}, 40:{map:'fortress'}, 43:{trail:'rainbow'}, 45:{card:'magnetism'},
   48:{skin:'aurora'}, 50:{map:'blackhole', skin:'voidwalker'},
 };
@@ -6914,6 +7007,16 @@ function renderStory() {
   }
   b.innerHTML = STORY.chapters.map((c, i) => `<div class="q-row"><div style="font-size:18px">${c.icon || '📖'}</div><div style="flex:1"><div style="font-size:12px;letter-spacing:1px;color:#ddd">Chapter ${i + 1} · ${c.title}</div><div style="font-size:10px;color:#777">${c.desc || ''}</div></div></div>`).join('');
 }
+
+/* ── iPhone Safari: tell players how to get rid of the browser bar ── */
+function maybeShowFullscreenHint() {
+  const ua = navigator.userAgent, ios = /iPhone|iPad|iPod/.test(ua) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+  const standalone = window.navigator.standalone === true || matchMedia('(display-mode: standalone)').matches || matchMedia('(display-mode: fullscreen)').matches;
+  if (!ios || standalone || safeLocalGet('pongplus_a2hs_seen')) return;
+  safeLocalSet('pongplus_a2hs_seen', '1');
+  setTimeout(() => econToast('📱 <b>Hide the Safari bar!</b><br><span style="font-size:11px;color:#aab">Tap <b>Share</b> → <b>Add to Home Screen</b>, then open PONG+ from your home screen for true fullscreen.</span>', 9000), 1500);
+}
+window.addEventListener('load', maybeShowFullscreenHint);
 
 /* ── Mascot ── */
 const MASCOT_POSES = ['neutral','happy','determined','surprised','cool','sad'];
@@ -7404,41 +7507,43 @@ function rkBotMatch() {
    Part 2: Guided menu tour (you click the real buttons)
 ════════════════════════════════════════════════════════════ */
 const T2 = { on:false, idx:0, steps:[], snap:null, timer:null, v:{}, phase:'train', ringSel:null, clickHandler:null, side:'bottom', sideT:0 };
+const IS_TOUCH = ('ontouchstart' in window) || (navigator.maxTouchPoints > 0);
 const kb = c => `<kbd>${keyLabel(c)}</kbd>`;
+const tt = (key, touch) => IS_TOUCH ? touch : key;   // pick keyboard or touch wording
 
 function t2Steps() {
   return [
     { title:"Hi, I'm Ping!", info:true, pose:'happy', nextLabel:"LET'S GO →",
       text:() => `I'm the little ball you'll be chasing around — and I'm going to teach you everything! This is the <b>real game</b> with a friendly trainer, and nothing here counts toward your stats. I'll wait for you to try each move.` },
     { title:'1 · Move', goal:150, unit:'px', pose:'neutral',
-      text:() => `First, let's get you moving! Slide your paddle up and down with ${kb(controls.p1Up)} and ${kb(controls.p1Down)}.`,
+      text:() => `First, let's get you moving! ${tt('Slide your paddle up and down with '+kb(controls.p1Up)+' and '+kb(controls.p1Down)+'.', 'Drag your thumb <b>up and down</b> on the <b>left strip</b> to slide your paddle.')}`,
       init:() => { T2.v.last = game.p1.y; T2.v.moved = 0; },
       tick:() => { T2.v.moved += Math.abs(game.p1.y - T2.v.last); T2.v.last = game.p1.y; return T2.v.moved; } },
     { title:'2 · Hit me back!', goal:3, unit:'returns', pose:'determined',
       text:() => `Here I come! Line up with me and <b>hit me back</b> 3 times. Where I land on your paddle changes my angle.`,
       init:() => { T2.v.hits = 0; }, tick:() => T2.v.hits },
     { title:'3 · Spin', goal:2, unit:'spin hits', pose:'surprised',
-      text:() => `Whoa, I'm getting dizzy! <b>Move</b> your paddle (${kb(controls.p1Up)}/${kb(controls.p1Down)}) <i>while</i> I hit it and you'll put spin on me — I'll curve! Do it twice.`,
+      text:() => `Whoa, I'm getting dizzy! <b>Move</b> your paddle (${tt(kb(controls.p1Up)+'/'+kb(controls.p1Down),'keep sliding on the left strip')}) <i>while</i> I hit it and you'll put spin on me — I'll curve! Do it twice.`,
       init:() => { T2.v.spins = 0; }, tick:() => T2.v.spins },
     { title:'4 · Charge shot', goal:1, unit:'charge shot', pose:'determined',
-      text:() => `Time for power! <b>Hold</b> ${kb(controls.p1Charge)} — your paddle glows and the stamina bar drains. <b>Release</b> just as I arrive and I'll rocket away!`,
+      text:() => `Time for power! <b>Hold</b> ${tt(kb(controls.p1Charge),'the <b>⚡ button</b> on the right')} — your paddle glows and the stamina bar drains. <b>Release</b> just as I arrive and I'll rocket away!`,
       init:() => { game.p1.stamina = 100; game.p1.chargeCooldown = 0; T2.v.c0 = game._chargeHits || 0; },
       tick:() => (game._chargeHits || 0) - T2.v.c0 },
     { title:'5 · Dash', goal:1, unit:'dash', pose:'cool',
-      text:() => `Can't reach me? <b>Double-tap</b> ${kb(controls.p1Up)} or ${kb(controls.p1Down)} to dash across the court. It costs stamina, so save it for emergencies!`,
+      text:() => `Can't reach me? <b>Double-tap</b> ${tt(kb(controls.p1Up)+' or '+kb(controls.p1Down),'the top or bottom of the left strip')} to dash across the court. It costs stamina, so save it for emergencies!`,
       init:() => { game.p1.stamina = 100; T2.v.d0 = game._dashes || 0; }, tick:() => (game._dashes || 0) - T2.v.d0 },
     { title:'6 · Turbo', goal:1, unit:'turbo', pose:'happy',
-      text:() => `Power-up cards give you abilities. I've lent you <b>Turbo</b>! Press ${kb('KeyD')} for 5 seconds of extra speed and charge power.`,
+      text:() => `Power-up cards give you abilities. I've lent you <b>Turbo</b>! ${tt('Press '+kb('KeyD'),'Tap the <b>🚀 button</b>')} for 5 seconds of extra speed and charge power.`,
       init:() => { T2.grant('turbo'); T2.v.t = 0; }, tick:() => { if (game.p1.turboTimer > 0) T2.v.t = 1; return T2.v.t; } },
     { title:'7 · Supernova', goal:2, unit:'of 2', pose:'surprised',
-      text:() => `My favourite: <b>Supernova</b>! Press ${kb('KeyE')} to arm it, then charge (${kb(controls.p1Charge)}) and release for an <b>8× power</b> shot. Hold on tight!`,
+      text:() => `My favourite: <b>Supernova</b>! ${tt('Press '+kb('KeyE'),'Tap the <b>💥 button</b>')} to arm it, then charge (${tt(kb(controls.p1Charge),'⚡')}) and release for an <b>8× power</b> shot. Hold on tight!`,
       init:() => { T2.grant('supernova'); T2.v.armed = 0; game.p1.supernovaCooldown = 0; game.p1.stamina = 100; },
       tick:() => { if (game.p1.snovaArmed) T2.v.armed = 1; return game.p1.supernovaCooldown > 0 ? 2 : T2.v.armed; } },
     { title:'8 · Pause', goal:1, unit:'pause', pose:'neutral',
-      text:() => `Need a breather? Press ${kb('Escape')} to pause. (In online matches Esc opens a "leave match?" box instead — you can't pause another player!)`,
+      text:() => `Need a breather? ${tt('Press '+kb('Escape'),'Tap the <b>⏸ button</b> (top corner)')} to pause. (In online matches it opens a "leave match?" box instead — you can't pause another player!)`,
       init:() => { T2.revoke(); }, tick:() => game.paused ? 1 : 0 },
     { title:'9 · Resume', goal:1, unit:'resume', pose:'neutral',
-      text:() => `This is the pause menu: <b>RESUME</b>, <b>RESTART</b> or <b>QUIT</b>. Click <b>RESUME</b> to keep playing.`,
+      text:() => `This is the pause menu: <b>RESUME</b>, <b>RESTART</b> or <b>QUIT</b>. ${tt('Click','Tap')} <b>RESUME</b> to keep playing.`,
       tick:() => game.paused ? 0 : 1 },
     { title:'Training complete!', info:true, pose:'cool', nextLabel:'MENU TOUR →',
       text:() => `Nice moves — you know every control! Now let me show you around the menus. I'll point at the real buttons and <b>you click them</b>. Follow me!` },
