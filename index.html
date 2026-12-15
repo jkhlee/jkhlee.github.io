@@ -4297,6 +4297,7 @@ function handleScore(side) {
   if (checkWin()) return;
 
   // Reset positions but KEEP power-up effects
+  game._rz = (game._rz || 0) + 1; game._p2rep = null;   // online: tells the guest to snap its predicted paddle
   game.p1.y = CY; game.p1.dy = 0; game.p1.frozenFor = 0; game.p1.rewindUsed = false;
   game.p2.y = CY; game.p2.dy = 0; game.p2.frozenFor = 0; game.p2.rewindUsed = false;
   game.p1.chargeLevel = 0; game.p1.charging = false;
@@ -4687,7 +4688,7 @@ function startGame() {
   game._maxDeficit_p1 = 0; game._maxDeficit_p2 = 0;
   game.timeLeft = 60; game.flashAlpha = 0; game.flashColor = null;
   game.scoreFlash = { p1:0, p2:0 };
-  game.goalText = null; game._finisher = null;
+  game.goalText = null; game._finisher = null; game._p2rep = null;
   game.draftInterval = settings.draftInterval;
   game.draftTimer = game.draftInterval;
   game.draftPending = false;
@@ -4782,7 +4783,12 @@ function toggleLeavePrompt(force) {
 function confirmLeaveMatch() { toggleLeavePrompt(false); quitGame(); }
 // Online guests don't simulate: their dash / charge-release are sent to the host instead
 function doDash(player, dir) {
-  if (game._onlineGuest) { if (typeof onlSend === 'function') onlSend({ t:'ev', k:'dash', dir }); return; }
+  if (game._onlineGuest) {
+    if (typeof onlSend === 'function') onlSend({ t:'ev', k:'dash', dir });
+    const me = game.p2, nowT = performance.now();   // predict our own dash instantly; the host confirms it
+    if (me && me.frozenFor <= 0 && me.stamina >= 30 && nowT - (game._lastLocalDash || 0) > 520) { game._lastLocalDash = nowT; me.dashCooldown = 0; executeDash(me, dir); }
+    return;
+  }
   executeDash(player, dir);
 }
 function doRelease(player) {
@@ -4937,6 +4943,12 @@ function update(dt) {
   // Move paddles
   const clampP = pl => { pl.y += pl.dy * dt; pl.y = Math.max(pl.height/2, Math.min(H - pl.height/2, pl.y)); };
   clampP(p1); clampP(p2);
+  // Online host: trust the guest's own (predicted) paddle position, rate-limited so it can't teleport
+  if (game._onlineHost && game._p2rep && Date.now() - game._p2rep.t < 300 && p2.frozenFor <= 0) {
+    const d = game._p2rep.y - p2.y, step = Math.max(34, DEV_CFG.paddleSpeed * 5) * dt;
+    p2.y += Math.max(-step, Math.min(step, d));
+    p2.y = Math.max(p2.height/2, Math.min(H - p2.height/2, p2.y));
+  }
 
   // Frozen timers
   if (p1.freezeImmune > 0) p1.freezeImmune -= dt/60;
@@ -7159,6 +7171,7 @@ function onlHostMsg(m) {
   } else if (m.t === 'in') {
     if (game._onlineHost && game.keys) {
       game.keys[controls.p2Up] = !!m.u; game.keys[controls.p2Down] = !!m.d; game.keys[controls.p2Charge] = !!m.c;
+      if (typeof m.y === 'number' && isFinite(m.y) && (m.z || 0) === (game._rz || 0)) game._p2rep = { y: m.y, t: Date.now() };
     }
   } else if (m.t === 'ev') {
     if (!game._onlineHost || !game.running) return;
@@ -7272,7 +7285,7 @@ function onlTick() {
     if (!ONL.finished && now - (ONL._lastSt || 0) >= 33) { ONL._lastSt = now; onlHostBroadcast(); }
   } else if (game._onlineGuest && game.keys && now - (ONL._lastHb || 0) >= 25) {
     ONL._lastHb = now;
-    onlSend({ t: 'in', u: game.keys[controls.p1Up] ? 1 : 0, d: game.keys[controls.p1Down] ? 1 : 0, c: game.keys[controls.p1Charge] ? 1 : 0 });
+    onlSend({ t: 'in', u: game.keys[controls.p1Up] ? 1 : 0, d: game.keys[controls.p1Down] ? 1 : 0, c: game.keys[controls.p1Charge] ? 1 : 0, y: game.p2 ? +game.p2.y.toFixed(1) : 0, z: ONL._lastZ || 0 });
   }
   if (game._onlineGuest && now - (ONL._lastPing || 0) >= 2000) { ONL._lastPing = now; onlSend({ t: 'ping', ts: now, id: ONL.myId }); }
   onlNetHud();
@@ -7290,7 +7303,7 @@ function onlNetHud() {
 function onlPack(p) { return [+p.y.toFixed(1), +p.height.toFixed(1), p.score, Math.round(p.stamina), +p.chargeLevel.toFixed(2), p.charging ? 1 : 0, p.chargeCooldown > 0 ? 1 : 0, p.frozenFor > 0 ? 1 : 0, +(p.squish || 0).toFixed(2)]; }
 function onlHostBroadcast() {
   if (!game._onlineHost || !game.balls) return;
-  onlSend({ t: 's', n: ++ONL.seq, a: onlPack(game.p1), b: onlPack(game.p2),
+  onlSend({ t: 's', n: ++ONL.seq, z: game._rz || 0, v: +(DEV_CFG.paddleSpeed * (1 + getPlayerDraftStacks(game.p2, 'quickfeet') * 0.18) * (game.p2.turboTimer > 0 ? 1.5 : 1)).toFixed(2), a: onlPack(game.p1), b: onlPack(game.p2),
     k: game.balls.filter(b => !b._isRicochet).map(b => [+b.x.toFixed(1), +b.y.toFixed(1), +b.vx.toFixed(2), +b.vy.toFixed(2), +b.spin.toFixed(2), b.ghostTimer > 0 ? 1 : 0]),
     o: (game.obstacles || []).map(o => [Math.round(o.x), Math.round(o.y)]), r: game.rallyCount || 0, run: game.running ? 1 : 0 });
 }
@@ -7309,7 +7322,7 @@ function onlGuestStart(m) {
   onlApplyCfg(m.cfg);
   if (!ONL.peer) ONL.peer = { id: 'host', name: m.hn };
   game._onlineGuest = true; game._onlineHost = false;
-  ONL.finished = false; ONL.active = true; ONL.lastRx = Date.now();
+  ONL.finished = false; ONL.active = true; ONL.lastRx = Date.now(); ONL._lastZ = 0; ONL.mySpd = 0;
   startGame();
   game.p1.name = (m.hn || 'HOST').toUpperCase(); game.p2.name = onlName().toUpperCase() + ' (YOU)';
   onlWorkerOn();
@@ -7325,6 +7338,8 @@ function onlApplyState(m) {
   if (!game._onlineGuest || !game.p1 || !game.balls) return;
   if (m.n && m.n < (ONL._lastN || 0) - 50) return;
   ONL._lastN = m.n;
+  if (m.v) ONL.mySpd = m.v;
+  if ((m.z || 0) !== (ONL._lastZ || 0)) { ONL._lastZ = m.z || 0; game.p2.y = m.b[0]; game.p1.y = m.a[0]; }   // new round: snap paddles to the host's
   const set = (p, a, side) => {
     if (a[2] > p.score) { p.score = a[2]; onlGuestGoal(side); } else p.score = a[2];
     p.ty = a[0]; p.height = a[1]; p.stamina = a[3]; p.chargeLevel = a[4]; p.charging = !!a[5];
@@ -7348,7 +7363,19 @@ function onlApplyState(m) {
   game.rallyCount = m.r || 0;
 }
 function onlGuestUpdate(dt) {
-  [game.p1, game.p2].forEach(p => { if (p.ty !== undefined) p.y += (p.ty - p.y) * Math.min(1, 0.45 * dt); if (p.squish > 0) p.squish = Math.max(0, p.squish - 0.01 * dt); });
+  [game.p1, game.p2].forEach(p => { if (p !== game.p2 && p.ty !== undefined) p.y += (p.ty - p.y) * Math.min(1, 0.45 * dt); if (p.squish > 0) p.squish = Math.max(0, p.squish - 0.01 * dt); });
+  { // our own paddle (p2 on the guest screen) moves instantly from local input — no waiting for the host
+    const me = game.p2, up = !!game.keys[controls.p1Up], dn = !!game.keys[controls.p1Down];
+    if (me.frozenFor <= 0 && up !== dn) {
+      const ch = settings.physics && !!game.keys[controls.p1Charge] && me.stamina > 5 && !me.chargeCooldown;
+      const v = (ONL.mySpd || DEV_CFG.paddleSpeed) * (ch ? 0.8 : 1);
+      me.y += (up ? -v : v) * dt; me._idle = 0;
+    } else {
+      me._idle = (me._idle || 0) + dt / 60;
+      if (me.ty !== undefined && (me._idle > 1 || me.frozenFor > 0)) me.y += (me.ty - me.y) * Math.min(1, 0.15 * dt);   // drift back to the host's value only after we've been still a while
+    }
+    me.y = Math.max(me.height / 2, Math.min(H - me.height / 2, me.y));
+  }
   game.balls.forEach(b => { b.x += b.vx * dt; b.y += b.vy * dt; if (b.y < BALL_R) { b.y = BALL_R; b.vy = Math.abs(b.vy); } else if (b.y > H - BALL_R) { b.y = H - BALL_R; b.vy = -Math.abs(b.vy); } });
   for (const obs of (game.obstacles || [])) if (obs.type === 'circle') obs.angle = (obs.angle || 0) + 0.025 * dt;
   if (game.goalText && game.goalText.timer > 0) game.goalText.timer -= dt / 60;
