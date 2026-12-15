@@ -1149,7 +1149,13 @@ async function loadUserCache(uid) {
       try {
         const r = await _sb.from('profiles').select('*').eq('id', uid).maybeSingle();
         if (r.error) throw r.error;
-        data = r.data; failed = false; break;
+        data = r.data; failed = false;
+        if (!data) {   // account exists but its profile row is missing (saves would silently do nothing) → create it
+          const nm = ((_fbUser && _fbUser.email) || '').split('@')[0] || ('player' + String(uid).slice(0, 5));
+          const ins = await _sb.from('profiles').insert({ id: uid, username: nm, stats: {}, achievements: [] }).select().maybeSingle();
+          if (!ins.error) data = ins.data;
+        }
+        break;
       } catch(e) { failed = true; await _sleep(700 * (i + 1)); }
     }
     const bk = readBackup(uid);
@@ -1192,8 +1198,13 @@ function pushProfile() {
     while (_syncDirty && _sb && _fbUser && _fbCache && !_fbCache._unsafe) {
       _syncDirty = false;
       try {
-        const r = await _sb.from('profiles').update({ stats: _fbCache.stats, achievements: _fbCache.achievements }).eq('id', _fbUser.id);
+        const r = await _sb.from('profiles').update({ stats: _fbCache.stats, achievements: _fbCache.achievements }).eq('id', _fbUser.id).select('id');
         if (r.error) throw r.error;
+        if (!r.data || !r.data.length) {   // nothing was updated: the row is missing, so create it instead of losing the save
+          const nm = ((_fbUser.email || '').split('@')[0]) || _fbCache.username || ('player' + String(_fbUser.id).slice(0, 5));
+          const ins = await _sb.from('profiles').insert({ id: _fbUser.id, username: nm, stats: _fbCache.stats, achievements: _fbCache.achievements });
+          if (ins.error) throw ins.error;
+        }
         _syncTry = 0;
       } catch(e) { _syncDirty = true; _syncTry++; await _sleep(Math.min(30000, 1500 * Math.pow(2, Math.min(_syncTry, 5)))); }
     }
@@ -1306,10 +1317,12 @@ async function doLogin() {
   const btn = document.querySelector('#screen-login .auth-btn-primary');
   btn.textContent = 'Signing in…'; btn.disabled = true;
   try {
-    const { error } = await _sb.auth.signInWithPassword({
-      email: usernameToEmail(username),
-      password: pw,
-    });
+    // older accounts were created with @pongplus.game, newer ones with @pongplus.gg — try both
+    let { error } = await _sb.auth.signInWithPassword({ email: usernameToEmail(username), password: pw });
+    if (error && /invalid/i.test(error.message || '')) {
+      const r2 = await _sb.auth.signInWithPassword({ email: username.toLowerCase() + '@pongplus.game', password: pw });
+      if (!r2.error) error = null;
+    }
     if (error) throw error;
     addRemembered(username);
     document.getElementById('login-password').value = '';
