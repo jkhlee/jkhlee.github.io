@@ -6597,13 +6597,13 @@ document.addEventListener('keydown', e => {
 /* ════════════════════════════════════════════════════════════
    ECONOMY — shop, trails, maps, power-up cards, weekly quests
 ════════════════════════════════════════════════════════════ */
-const STARTER_CARDS = ['bigpaddle','quickfeet','speedboost'];
+const STARTER_CARDS = ['bigpaddle','quickfeet','speedboost','sapper','secondwind'];
 const CARD_ORB_NEED = { common:3, uncommon:3, rare:4, epic:5, legendary:5 };
 const CARD_PRICE    = { common:120, uncommon:220, rare:380, epic:650, legendary:1100 };
 const RARITY_ORDER  = ['common','uncommon','rare','epic','legendary'];
 const RARITY_COLOR  = { common:'#aaaaaa', uncommon:'#44dd88', rare:'#44aaff', epic:'#cc66ff', legendary:'#ffcc33' };
 
-function getUnlockedCards(s) { return (s.unlockedCards && s.unlockedCards.length) ? s.unlockedCards : STARTER_CARDS.slice(); }
+function getUnlockedCards(s) { return Array.from(new Set(STARTER_CARDS.concat(s.unlockedCards || []))); }
 function draftUnlocked() { return getUnlockedCards(loadStats()).length >= 5; }
 function lockedCardsSorted(s) {
   const ul = getUnlockedCards(s);
@@ -7582,12 +7582,15 @@ T2.revoke = () => { game.p1.draftPowerups = game.p1.draftPowerups.filter(d => d.
 const TOUR = [
   { sel:'#screen-menu .mbp', screen:'menu', title:'PLAY', text:'This starts a normal match. Click <b>PLAY</b>.', click:true },
   { sel:'#screen-mode .mode-card[data-mode="survival"]', screen:'mode', title:'Pick a game mode', text:'Classic, Survival, Time Attack, Last Stand, Multiball and Power-Up. Click <b>Survival</b> to try picking one.', click:true },
+  { sel:'#screen-mode .mode-card[data-mode="powerup"]', screen:'mode', title:'POWER-UP mode', text:'My favourite! Between rounds you <b>draft ability cards</b> — bigger paddles, Turbo, freezes and more. You already own <b>5 free starter cards</b>, so you can draft right away. (Press NEXT.)', info:true },
   { sel:'#mode-bot-grid', screen:'mode', title:'Pick your opponent', text:'Each bot plays differently — read their personality under the grid. Click a bot.', click:true },
   { sel:'#screen-mode .back-btn', screen:'mode', title:'Back', text:'Every screen has a <b>BACK</b> button. Click it to return to the menu.', click:true },
   { sel:'#screen-menu .menu-btn-grid .mbs:first-child', screen:'menu', title:'RANDOM', text:'<b>RANDOM</b> picks a surprise mode, map and rules but keeps your chosen bot. Great when you can\'t decide. (Press NEXT to continue.)', info:true },
   { sel:'.menu-mini[onclick*="shop"]', screen:'menu', title:'SHOP', text:'Spend coins on skins, ball trails, maps and power-up cards. Click <b>SHOP</b>.', click:true },
-  { sel:'#shop-tabs .econ-tab[data-tab="trails"]', screen:'shop', title:'Shop tabs', text:'Cards (3 new daily offers!), Skins, Trails and Maps. Click <b>TRAILS</b>.', click:true },
+  { sel:'#shop-tabs .econ-tab[data-tab="cards"]', screen:'shop', title:'Power-up cards', text:'Your card collection lives here. You start with 5 free cards; buy new ones with coins (3 fresh offers every day), or hit <b>orbs</b> in Power-Up games to unlock the one you\'re tracking. More cards = more variety in your drafts! (Press NEXT.)', info:true },
+  { sel:'#shop-tabs .econ-tab[data-tab="trails"]', screen:'shop', title:'Shop tabs', text:'Cards, Skins, Trails and Maps. Click <b>TRAILS</b> to peek at ball trails.', click:true },
   { sel:'#screen-shop .back-btn', screen:'shop', title:'Back to menu', text:'Click <b>BACK</b>.', click:true },
+  { sel:'#menu-level', screen:'menu', title:'LEVELS', text:'Every game earns XP. Level up to unlock cards, skins, trails and maps for free — beating harder bots earns more! (Press NEXT.)', info:true },
   { sel:'.menu-mini[onclick*="quests"]', screen:'menu', title:'QUESTS', text:'Daily and weekly quests pay coins. Click <b>QUESTS</b>.', click:true },
   { sel:'#screen-quests .back-btn', screen:'quests', title:'Quests', text:'New quests arrive every day and every Monday. Click <b>BACK</b>.', click:true },
   { sel:'.menu-mini[onclick*="settings"]', screen:'menu', title:'SETTINGS', text:'Change theme, map, controls and Extra Options. Click <b>SETTINGS</b>.', click:true },
