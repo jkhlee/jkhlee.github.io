@@ -1309,6 +1309,7 @@ async function doLogin() {
 function doLogout() {
   if (_sb) _sb.auth.signOut();
   _fbUser = null; _fbCache = null;
+  if (typeof adminReset === 'function') adminReset();
   populateLoginScreen();
   nav('login');
 }
@@ -1316,6 +1317,7 @@ function doLogout() {
 function playAsGuest() {
   if (_sb) _sb.auth.signOut().catch(() => {});
   _fbUser = null; _fbCache = null;
+  if (typeof adminReset === 'function') adminReset();
   updateMenuAccountIndicator();
   nav('menu');
   startMenuAnimation();
@@ -1449,6 +1451,7 @@ if (_sb) {
       if (_authUid === session.user.id && _fbCache) return;
       _authUid = session.user.id;
       await loadUserCache(session.user.id);
+      if (typeof adminRefresh === 'function') await adminRefresh();
       applyPrefs();
       updateMenuAccountIndicator();
       nav('menu');
@@ -6555,9 +6558,13 @@ function devSync() {
   document.getElementById('dv-hs-v').textContent = DEV_CFG.hitstopMs;
 }
 function devToggle() {
+  if (typeof canTune === 'function' && !canTune()) return;
   const el = document.getElementById('dev-overlay');
+  const ab = document.getElementById('dev-admin-btn'); if (ab) ab.style.display = (typeof isAdmin === 'function' && isAdmin()) ? '' : 'none';
   const opening = !el.classList.contains('open');
   el.classList.toggle('open');
+  const online = typeof ONL !== 'undefined' && ONL.active;   // online games keep running while the board is open
+  if (online) return;
   if (game.running && !game.paused && opening) pauseGame();
   else if (game.running && game.paused && !el.classList.contains('open')) resumeGame();
 }
@@ -6945,10 +6952,11 @@ function renderQuests() {
 }
 
 /* ── Levels & XP ──
-   Total XP (stats.xp) → level. XP to go from level L to L+1 = 100 + 50·(L-1). Max level 50.
+   Total XP (stats.xp) → level. XP to go from level L to L+1 = 100 + 50·(L-1). Max level 100.
    Every level pays coins; milestone levels also unlock skins / trails / maps / cards. */
-const MAX_LEVEL = 50;
-const levelStart = L => 100 * (L - 1) + 25 * (L - 1) * (L - 2);  // total XP needed to reach level L
+const MAX_LEVEL = 100;
+const _lvl50 = 100 * 49 + 25 * 49 * 48;
+const levelStart = L => L <= 50 ? 100 * (L - 1) + 25 * (L - 1) * (L - 2) : _lvl50 + (L - 50) * 2500;  // total XP needed to reach level L (levels 51-100 cost a flat 2,500 each)
 function levelInfo(xp) {
   let L = 1; while (L < MAX_LEVEL && xp >= levelStart(L + 1)) L++;
   const base = levelStart(L), next = L < MAX_LEVEL ? levelStart(L + 1) : null;
@@ -6961,7 +6969,7 @@ const LEVEL_UNLOCKS = {
   35:{card:'ricochet'}, 38:{skin:'sakura'}, 40:{map:'fortress'}, 43:{trail:'rainbow'}, 45:{card:'magnetism'},
   48:{skin:'aurora'}, 50:{map:'blackhole', skin:'voidwalker'},
 };
-const levelCoins = L => 20 + 5 * L;
+const levelCoins = L => 20 + 5 * L + (L > 50 && L % 10 === 0 ? 250 : 0);
 function lvlRewardText(L) {
   const u = LEVEL_UNLOCKS[L] || {}, bits = ['🪙 ' + levelCoins(L)];
   if (u.skin) bits.push('🎨 ' + (SKINS.find(x => x.id === u.skin) || {}).name + ' skin');
@@ -7823,6 +7831,193 @@ function tut2Exit(markDone) {
     <button class="dev-btn" onclick="devForceAICharge()">⚡ AI Charge</button>
   </div>
   <button class="dev-copy" onclick="devCopyConfig()">📋 Copy Config JSON</button>
+  <button class="dev-copy" id="dev-admin-btn" style="display:none;margin-top:6px;border-color:#ffcc33;color:#ffcc33" onclick="adminOpen()">🛡️ ADMIN PANEL</button>
 </div>
+
+<script id="admin-script">
+'use strict';
+/* ════════════════════════════════════════════════════════════
+   ADMIN SYSTEM — roles, bans, gifts and the tuning board are checked on the SERVER
+   (see admin_setup.sql). Nothing here grants power by itself: if the database says
+   you are not staff, every admin call is rejected.
+════════════════════════════════════════════════════════════ */
+const ADMIN = { role:'user', banned:false, reason:'', features:[], loaded:false };
+const ADMIN_INF = 999999999;
+const isAdmin = () => ADMIN.role === 'owner' || ADMIN.role === 'co_admin';
+const isOwner = () => ADMIN.role === 'owner';
+const isLocalDev = () => /^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname);
+// The tuning board (` key): staff, accounts granted the 'tuning' feature, or the developer's own localhost
+const canTune = () => isAdmin() || ADMIN.features.includes('tuning') || isLocalDev();
+
+function adminReset() { ADMIN.role = 'user'; ADMIN.banned = false; ADMIN.reason = ''; ADMIN.features = []; ADMIN.loaded = false; banRender(); }
+
+async function adminRefresh() {
+  if (!_sb || !_fbUser) { adminReset(); return; }
+  try {
+    const r = await _sb.from('admin_flags').select('*').eq('user_id', _fbUser.id).maybeSingle();
+    if (r.error) throw r.error;
+    const d = r.data || {};
+    ADMIN.role = d.role || 'user'; ADMIN.banned = !!d.banned; ADMIN.reason = d.ban_reason || ''; ADMIN.features = d.features || []; ADMIN.loaded = true;
+    try { if (ADMIN.banned) localStorage.setItem('pongplus_ban_' + _fbUser.id, ADMIN.reason || '1'); else localStorage.removeItem('pongplus_ban_' + _fbUser.id); } catch(e) {}
+  } catch(e) {
+    // Network/table problem: keep what we knew. A previously-seen ban stays in force while offline.
+    try { const b = localStorage.getItem('pongplus_ban_' + _fbUser.id); if (b !== null) { ADMIN.banned = true; ADMIN.reason = b === '1' ? '' : b; } } catch(_) {}
+    return;
+  }
+  banRender();
+  if (!ADMIN.banned) await adminClaimGifts();
+}
+setInterval(() => { if (_fbUser && !document.hidden) adminRefresh(); }, 45000);
+
+/* ── Bans ── */
+function banRender() {
+  let el = document.getElementById('ban-overlay');
+  if (!ADMIN.banned) { if (el) el.remove(); return; }
+  if (game.running) { try { stopGame(); } catch(e) {} }
+  if (!el) { el = document.createElement('div'); el.id = 'ban-overlay'; document.body.appendChild(el); }
+  el.style.cssText = 'position:fixed;inset:0;z-index:100000;background:#05050f;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;color:#ddd;font-family:inherit;text-align:center;padding:20px';
+  el.innerHTML = `<div style="font-size:54px">🚫</div><div style="font-size:22px;letter-spacing:4px;color:#ff5566;font-weight:800">ACCOUNT BANNED</div>
+    <div style="max-width:420px;font-size:13px;color:#aab;line-height:1.6">${ADMIN.reason ? 'Reason: ' + escHtml(ADMIN.reason) : 'This account has been banned from PONG+.'}</div>
+    <button onclick="doLogout();document.getElementById('ban-overlay')&&document.getElementById('ban-overlay').remove()" style="padding:10px 22px;background:#ffffff12;border:1px solid #ffffff33;color:#ddd;border-radius:8px;cursor:pointer;letter-spacing:2px">SIGN OUT</button>`;
+}
+const _adminStartGame = window.startGame;
+window.startGame = function() { if (ADMIN.banned) { banRender(); return; } return _adminStartGame.apply(this, arguments); };
+
+/* ── Gifts: claimed atomically on the server, then applied to this account ── */
+async function adminClaimGifts() {
+  if (!_sb || !_fbUser || !_fbCache || _fbCache._unsafe) return;
+  try {
+    const r = await _sb.from('admin_gifts').select('id').eq('claimed', false).limit(20);
+    if (r.error || !r.data || !r.data.length) return;
+    const got = [];
+    for (const g of r.data) {
+      const c = await _sb.rpc('claim_gift', { gid: g.id });
+      if (c.error || !c.data) continue;
+      const row = Array.isArray(c.data) ? c.data[0] : c.data; if (row) got.push(row);
+    }
+    if (!got.length) return;
+    const s = loadStats(), oldXp = s.xp || 0; let coins = 0, xp = 0; const notes = [];
+    got.forEach(g => {
+      coins += g.coins || 0; xp += g.xp || 0;
+      if (g.card && DRAFT_CARDS.some(c => c.id === g.card) && !getUnlockedCards(s).includes(g.card)) { s.unlockedCards = getUnlockedCards(s).concat([g.card]); notes.push('🃏 ' + DRAFT_CARDS.find(c => c.id === g.card).name); }
+      if (g.note) notes.push('“' + escHtml(g.note) + '”');
+    });
+    s.coins = (s.coins || 0) + coins; s.xp = oldXp + xp;
+    if (xp) levelUpCheck(s, oldXp, s.xp);
+    saveStats(s); refreshLevelPill();
+    try { const e = document.getElementById('menu-coins-n'); if (e) e.textContent = s.coins.toLocaleString(); } catch(e) {}
+    econToast(`🎁 <b>GIFT FROM AN ADMIN!</b><br>${coins ? '<span style="color:#ffe066">+' + coins.toLocaleString() + ' 🪙</span> ' : ''}${xp ? '<span style="color:#44ff99">+' + xp.toLocaleString() + ' XP</span> ' : ''}${notes.length ? '<br><span style="font-size:11px;color:#aab">' + notes.join(' · ') + '</span>' : ''}`, 6000);
+  } catch(e) { console.warn('gifts', e); }
+}
+
+/* ── Infinite coins (staff only) ── */
+const _adminSaveStats = window.saveStats;
+window.saveStats = function(s) { if (isAdmin() && s && s.adminInf) s.coins = ADMIN_INF; return _adminSaveStats.call(this, s); };
+
+/* ── Admin panel ── */
+function adminOpen() {
+  if (!isAdmin()) return;
+  let el = document.getElementById('admin-panel');
+  if (!el) {
+    el = document.createElement('div'); el.id = 'admin-panel';
+    el.style.cssText = 'position:fixed;top:50%;left:50%;transform:translate(-50%,-50%);z-index:100001;width:min(560px,94vw);max-height:88vh;overflow:auto;background:#0a0a1ef2;border:1px solid #ffcc3366;border-radius:12px;padding:16px 18px;color:#ddd;font-size:12px;box-shadow:0 0 40px #000';
+    document.body.appendChild(el);
+  }
+  el.style.display = 'block'; adminTab(el._tab || 'me');
+}
+function adminClose() { const el = document.getElementById('admin-panel'); if (el) el.style.display = 'none'; }
+const _ab = 'padding:7px 11px;background:#ffffff10;border:1px solid #ffffff30;color:#ddd;border-radius:6px;cursor:pointer;font-size:11px;font-family:inherit';
+function adminTab(tab) {
+  const el = document.getElementById('admin-panel'); el._tab = tab;
+  const tabBtn = (id, label) => `<button onclick="adminTab('${id}')" style="${_ab};${tab === id ? 'border-color:#ffcc33;color:#ffcc33' : ''}">${label}</button>`;
+  let body = '';
+  if (tab === 'me') {
+    const s = loadStats();
+    body = `<div style="display:flex;flex-wrap:wrap;gap:7px;margin-bottom:10px">
+      <button style="${_ab}" onclick="adminToggleInf()">♾️ Infinite coins: <b>${s.adminInf ? 'ON' : 'OFF'}</b></button>
+      <button style="${_ab}" onclick="adminSetLevel(MAX_LEVEL)">🔝 MAX LEVEL (${MAX_LEVEL})</button>
+      <button style="${_ab}" onclick="adminSetLevel(+prompt('Set level (1-'+MAX_LEVEL+'):','25'))">🎚️ Set level…</button>
+      <button style="${_ab}" onclick="adminUnlockAll()">🔓 Unlock everything</button>
+      <button style="${_ab}" onclick="adminAddMoney()">💰 Add coins / XP…</button></div>
+      <div style="font-size:11px;color:#889;margin-bottom:6px">Game cheats (this session):</div>
+      <div style="display:flex;flex-wrap:wrap;gap:7px">
+      <button style="${_ab}" onclick="settings.infiniteStamina=!settings.infiniteStamina;adminTab('me')">Infinite stamina: <b>${settings.infiniteStamina ? 'ON' : 'OFF'}</b></button>
+      <button style="${_ab}" onclick="settings.infinitePowerups=!settings.infinitePowerups;adminTab('me')">Infinite power-ups: <b>${settings.infinitePowerups ? 'ON' : 'OFF'}</b></button>
+      <button style="${_ab}" onclick="devTriggerDraft()">🃏 Draft</button><button style="${_ab}" onclick="devSpawnOrb()">⭐ Orb</button>
+      <button style="${_ab}" onclick="devAddMultiball()">🎱 Multiball</button>
+      <button style="${_ab}" onclick="if(game.running&&game.p1){game.p1.score++;}">+1 point me</button></div>
+      <div style="font-size:10px;color:#667;margin-top:10px;line-height:1.5">Tuning board = the <b>~</b> key. In online games, tuning and spawns affect the match when you are the <b>host</b> (the host's computer runs the simulation).</div>`;
+  } else if (tab === 'players') {
+    body = `<div style="display:flex;gap:7px;margin-bottom:8px"><input id="adm-q" placeholder="Search username…" style="flex:1;padding:7px;background:#00000066;border:1px solid #ffffff30;color:#fff;border-radius:6px" onkeydown="if(event.key==='Enter')adminSearch()">
+      <button style="${_ab}" onclick="adminSearch()">🔎 Search</button><button style="${_ab}" onclick="adminSearch(true)">👥 Staff &amp; banned</button></div><div id="adm-res" style="display:flex;flex-direction:column;gap:6px"></div>`;
+  }
+  el.innerHTML = `<div style="display:flex;align-items:center;gap:8px;margin-bottom:12px"><div style="font-weight:800;letter-spacing:2px;color:#ffcc33;flex:1">🛡️ ADMIN · ${ADMIN.role.toUpperCase().replace('_', '-')}</div>${tabBtn('me', 'ME')}${tabBtn('players', 'PLAYERS')}<button onclick="adminClose()" style="${_ab}">✖</button></div>${body}`;
+}
+function adminToast(m) { econToast(m, 2600); }
+function adminToggleInf() { const s = loadStats(); s.adminInf = !s.adminInf; if (s.adminInf) s.coins = ADMIN_INF; saveStats(s); adminCoinsUI(s); adminTab('me'); }
+function adminCoinsUI(s) { try { const e = document.getElementById('menu-coins-n'); if (e) e.textContent = (s.coins || 0).toLocaleString(); } catch(e) {} }
+function adminSetLevel(L) {
+  if (!isAdmin() || !L) return; L = Math.max(1, Math.min(MAX_LEVEL, Math.floor(L)));
+  const s = loadStats(), old = s.xp || 0, nx = levelStart(L);
+  s.xp = nx; if (nx > old) levelUpCheck(s, old, nx);   // grants every reward on the way up
+  saveStats(s); refreshLevelPill(); adminToast(`🎚️ Level set to ${L}`); adminTab('me');
+}
+function adminUnlockAll() {
+  if (!isAdmin()) return; const s = loadStats();
+  s.ownedSkins = SKINS.map(x => x.id); s.ownedTrails = TRAIL_DEFS.map(x => x.id); s.ownedArenas = ARENA_DEFS.map(x => x.id); s.unlockedCards = DRAFT_CARDS.map(x => x.id);
+  saveStats(s); adminToast('🔓 Everything unlocked');
+}
+function adminAddMoney() {
+  const c = parseInt(prompt('Coins to add:', '1000') || '0', 10) || 0, x = parseInt(prompt('XP to add:', '0') || '0', 10) || 0;
+  const s = loadStats(), old = s.xp || 0; s.coins = (s.coins || 0) + c; s.xp = old + x; if (x > 0) levelUpCheck(s, old, s.xp);
+  saveStats(s); refreshLevelPill(); adminCoinsUI(s); adminToast(`+${c} 🪙  +${x} XP`);
+}
+
+/* ── Player management (every call is re-checked by the database) ── */
+async function adminSearch(staff) {
+  const out = document.getElementById('adm-res'); out.innerHTML = '<div style="color:#889">Searching…</div>';
+  const r = staff ? await _sb.rpc('admin_list') : await _sb.rpc('admin_find', { q: (document.getElementById('adm-q').value || '').trim() });
+  if (r.error) { out.innerHTML = `<div style="color:#f66">${escHtml(r.error.message)}<br><span style="color:#889">Did you run admin_setup.sql in Supabase?</span></div>`; return; }
+  if (!r.data.length) { out.innerHTML = '<div style="color:#889">No players found.</div>'; return; }
+  window._admRows = r.data;
+  out.innerHTML = r.data.map((u, i) => {
+    const staffRow = u.role !== 'user', me = _fbUser && u.user_id === _fbUser.id;
+    const badge = (u.role === 'owner' ? '<span style="color:#ffcc33">👑 OWNER</span> ' : u.role === 'co_admin' ? '<span style="color:#44aaff">🛡️ CO-ADMIN</span> ' : '') + (u.banned ? '<span style="color:#ff5566">🚫 BANNED</span> ' : '') + ((u.features || []).includes('tuning') ? '<span style="color:#cc66ff">🔧 tuning</span>' : '');
+    const canTouch = !me && u.role !== 'owner' && (isOwner() || !staffRow);
+    return `<div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;padding:7px 9px;background:#ffffff08;border:1px solid #ffffff18;border-radius:8px"><div style="flex:1;min-width:120px"><b style="color:#fff">${escHtml(u.username || '?')}</b>${me ? ' (you)' : ''}<div style="font-size:10px">${badge}</div></div>` +
+      (canTouch ? `<button style="${_ab}" onclick="adminGift(${i})">🎁 Gift</button><button style="${_ab}" onclick="adminBan(${i})">${u.banned ? '✅ Unban' : '🚫 Ban'}</button><button style="${_ab}" onclick="adminFeature(${i})">🔧 Tuning</button>` + (isOwner() ? `<button style="${_ab}" onclick="adminRole(${i})">${u.role === 'co_admin' ? '⬇ Remove co-admin' : '⭐ Make co-admin'}</button>` : '') : '') + `</div>`;
+  }).join('');
+}
+async function adminCall(fn, args, ok) {
+  const r = await _sb.rpc(fn, args);
+  if (r.error) { adminToast('❌ ' + escHtml(r.error.message)); return false; }
+  adminToast('✅ ' + ok); return true;
+}
+async function adminGift(i) {
+  const u = window._admRows[i];
+  const coins = parseInt(prompt(`Gift to ${u.username} — coins:`, '500') || '0', 10) || 0;
+  const xp = parseInt(prompt('XP:', '0') || '0', 10) || 0;
+  const card = (prompt('Card id to unlock (optional, e.g. supernova):', '') || '').trim();
+  const note = (prompt('Message (optional):', 'Enjoy!') || '').trim();
+  if (!coins && !xp && !card) return;
+  await adminCall('admin_gift', { target: u.user_id, g_coins: coins, g_xp: xp, g_card: card, g_note: note }, `Gift sent to ${u.username} (they get it next time they're online)`);
+}
+async function adminBan(i) {
+  const u = window._admRows[i];
+  if (u.banned) { if (await adminCall('admin_set_ban', { target: u.user_id, b: false, reason: '' }, `${u.username} unbanned`)) adminSearch(); return; }
+  const reason = prompt(`Ban ${u.username}? Reason (shown to them):`, 'Breaking the rules'); if (reason === null) return;
+  if (await adminCall('admin_set_ban', { target: u.user_id, b: true, reason }, `${u.username} banned`)) adminSearch();
+}
+async function adminFeature(i) {
+  const u = window._admRows[i], has = (u.features || []).includes('tuning');
+  const feats = has ? (u.features || []).filter(f => f !== 'tuning') : (u.features || []).concat(['tuning']);
+  if (await adminCall('admin_set_features', { target: u.user_id, feats }, `${u.username}: tuning board ${has ? 'removed' : 'granted'}`)) adminSearch();
+}
+async function adminRole(i) {
+  const u = window._admRows[i], to = u.role === 'co_admin' ? 'user' : 'co_admin';
+  if (!confirm(`${to === 'co_admin' ? 'Make' : 'Remove'} ${u.username} ${to === 'co_admin' ? 'a co-admin' : 'as co-admin'}?`)) return;
+  if (await adminCall('admin_set_role', { target: u.user_id, new_role: to }, `${u.username} is now ${to}`)) adminSearch();
+}
+</script>
 </body>
 </html>
