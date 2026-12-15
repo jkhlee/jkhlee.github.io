@@ -5654,6 +5654,7 @@ function drawHUD(ts) {
 ════════════════════════════════════════════════════════════ */
 function gameLoop(ts) {
   if (!game.running || game.paused) return;
+  { const d = ts - (game._fpsT || ts); game._fpsT = ts; if (d > 0 && d < 1000) game.fps = (game.fps || 60) * 0.95 + (1000 / d) * 0.05; }
   let dt = (ts - game.lastTime) / (1000/60);
   game.lastTime = ts;
   dt = Math.min(dt, 3);
@@ -7153,6 +7154,8 @@ function onlHostMsg(m) {
     onlSend({ t: 'welcome', to: m.id, host: onlName(), hid: ONL.myId, cfg: onlCfg() });
     onlUpdateLobbyUI();
     if (first) { onlStatus(`${m.name} joined!`); if (ONL.ranked) setTimeout(onlStartMatch, 700); }
+  } else if (m.t === 'ping') {
+    onlSend({ t: 'pong', ts: m.ts, to: m.id });
   } else if (m.t === 'in') {
     if (game._onlineHost && game.keys) {
       game.keys[controls.p2Up] = !!m.u; game.keys[controls.p2Down] = !!m.d; game.keys[controls.p2Charge] = !!m.c;
@@ -7190,6 +7193,7 @@ function onlGuestMsg(m) {
   else if (m.t === 'full') { onlStatus('That lobby is full.', true); onlLeave(true); }
   else if (m.t === 'start') onlGuestStart(m);
   else if (m.t === 's') onlApplyState(m);
+  else if (m.t === 'pong') { const r = Date.now() - m.ts; ONL.ping = ONL.ping ? ONL.ping * 0.7 + r * 0.3 : r; }
   else if (m.t === 'end') onlGuestEnd(m);
   else if (m.t === 'leave') onlPeerLeft();
 }
@@ -7266,11 +7270,22 @@ function onlTick() {
       else { if (game.slowMo > 0) { game.slowMo -= dt; dt *= 0.15; } update(dt); }
     }
     if (!ONL.finished && now - (ONL._lastSt || 0) >= 33) { ONL._lastSt = now; onlHostBroadcast(); }
-  } else if (game._onlineGuest && game.keys && now - (ONL._lastHb || 0) >= 40) {
+  } else if (game._onlineGuest && game.keys && now - (ONL._lastHb || 0) >= 25) {
     ONL._lastHb = now;
     onlSend({ t: 'in', u: game.keys[controls.p1Up] ? 1 : 0, d: game.keys[controls.p1Down] ? 1 : 0, c: game.keys[controls.p1Charge] ? 1 : 0 });
   }
+  if (game._onlineGuest && now - (ONL._lastPing || 0) >= 2000) { ONL._lastPing = now; onlSend({ t: 'ping', ts: now, id: ONL.myId }); }
+  onlNetHud();
   if (now - (ONL._lastWd || 0) >= 1000) { ONL._lastWd = now; if (!ONL.finished && now - ONL.lastRx > 15000) onlPeerLeft(); }
+}
+function onlNetHud() {
+  let el = document.getElementById('net-hud');
+  if (!game.running || !(game._onlineGuest || game._onlineHost)) { if (el) el.style.display = 'none'; return; }
+  if (!el) { el = document.createElement('div'); el.id = 'net-hud'; el.style.cssText = 'position:fixed;bottom:6px;left:8px;z-index:50;font:10px monospace;padding:2px 6px;border-radius:4px;background:#000a;pointer-events:none'; document.body.appendChild(el); }
+  const fps = Math.round(game.fps || 0), ping = ONL.ping ? Math.round(ONL.ping) : null;
+  const fc = fps >= 50 ? '#44ff99' : fps >= 30 ? '#ffcc33' : '#ff5566', pc = ping == null ? '#889' : ping < 80 ? '#44ff99' : ping < 200 ? '#ffcc33' : '#ff5566';
+  el.style.display = 'block';
+  el.innerHTML = `<span style="color:${fc}">${fps} FPS</span>` + (game._onlineGuest ? ` · <span style="color:${pc}">${ping == null ? '…' : ping + ' ms'} ping</span>` : '');
 }
 function onlPack(p) { return [+p.y.toFixed(1), +p.height.toFixed(1), p.score, Math.round(p.stamina), +p.chargeLevel.toFixed(2), p.charging ? 1 : 0, p.chargeCooldown > 0 ? 1 : 0, p.frozenFor > 0 ? 1 : 0, +(p.squish || 0).toFixed(2)]; }
 function onlHostBroadcast() {
