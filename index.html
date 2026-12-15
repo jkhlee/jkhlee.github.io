@@ -1307,7 +1307,7 @@ async function doCreateAccount() {
 }
 
 async function doLogin() {
-  const username = document.getElementById('login-username').value.trim();
+  const username = document.getElementById('login-username').value.trim().split('@')[0];   // also accepts name@pongplus.game
   const pw       = document.getElementById('login-password').value;
   const errEl    = document.getElementById('login-error');
   errEl.textContent = '';
