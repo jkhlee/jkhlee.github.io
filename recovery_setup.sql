@@ -43,9 +43,8 @@ begin
     update public.recovery set fails = 0, locked_until = null where user_id = uid;
     return true;
   end if;
-  update public.recovery set fails = fails + 1,
-    locked_until = case when fails + 1 >= 5 then now() + interval '15 minutes' else null end,
-    fails = case when fails + 1 >= 5 then 0 else fails + 1 end
+  update public.recovery set fails = case when fails + 1 >= 5 then 0 else fails + 1 end,
+    locked_until = case when fails + 1 >= 5 then now() + interval '15 minutes' else null end
   where user_id = uid;
   return false;
 end $$;
