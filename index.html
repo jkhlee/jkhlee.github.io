@@ -1325,6 +1325,7 @@ async function doLogin() {
 }
 
 function doLogout() {
+  _guestMode = false;
   if (_sb) _sb.auth.signOut();
   _fbUser = null; _fbCache = null;
   if (typeof adminReset === 'function') adminReset();
@@ -1333,6 +1334,7 @@ function doLogout() {
 }
 
 function playAsGuest() {
+  _guestMode = true;
   if (_sb) _sb.auth.signOut().catch(() => {});
   _fbUser = null; _fbCache = null;
   if (typeof adminReset === 'function') adminReset();
@@ -1460,10 +1462,12 @@ function updateMenuAccountIndicator() {
 /* ════════════════════════════════════════════════════════════
    AUTH STATE LISTENER (Supabase) — drives all screen navigation
 ════════════════════════════════════════════════════════════ */
+let _guestMode = false;
 if (_sb) {
   let _authUid = null;
   _sb.auth.onAuthStateChange(async (event, session) => {
     if (session?.user) {
+      _guestMode = false;
       _fbUser = session.user;
       // Token refreshes / tab re-focus fire this again: never reload data or yank the player to the menu mid-game
       if (_authUid === session.user.id && _fbCache) return;
@@ -1477,6 +1481,7 @@ if (_sb) {
       _authUid = null;
       _fbUser = null;
       _fbCache = null;
+      if (_guestMode) return;   // the sign-out we triggered by tapping PLAY AS GUEST must not bounce us back to login
       populateLoginScreen();
       nav('login');
     }
