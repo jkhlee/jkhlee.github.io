@@ -416,9 +416,25 @@ html,body{overscroll-behavior:none;-webkit-touch-callout:none}
     <input id="login-password" class="auth-input" type="password" placeholder="Password" autocomplete="current-password" onkeydown="if(event.key==='Enter')doLogin()">
     <div class="auth-error" id="login-error"></div>
     <button class="auth-btn auth-btn-primary" onclick="doLogin()">SIGN IN</button>
+    <div style="text-align:center;margin-top:-2px"><a href="#" onclick="nav('recover');return false" style="font-size:11px;color:#8ab;letter-spacing:1px;text-decoration:underline">Forgot password?</a></div>
     <div class="auth-divider">— or —</div>
     <button class="auth-btn auth-btn-secondary" onclick="nav('create')">CREATE NEW ACCOUNT</button>
     <button class="auth-btn auth-btn-secondary" onclick="playAsGuest()">PLAY AS GUEST</button>
+  </div>
+</div>
+
+<!-- RECOVER PASSWORD -->
+<div id="screen-recover" class="screen">
+  <div class="auth-box">
+    <div class="auth-title" style="color:#00ffff;font-size:22px">RESET PASSWORD</div>
+    <div class="auth-subtitle">Enter your username and the <b>recovery code</b> you saved (Accounts → Recovery code)</div>
+    <input id="rec-username" class="auth-input" type="text" placeholder="Username" autocomplete="username">
+    <input id="rec-code" class="auth-input" type="text" placeholder="Recovery code (XXXX-XXXX-XXXX-XXXX)" autocomplete="off" style="letter-spacing:2px">
+    <input id="rec-pass" class="auth-input" type="password" placeholder="New password (min 4 chars)" autocomplete="new-password" onkeydown="if(event.key==='Enter')recoverSubmit()">
+    <div class="auth-error" id="rec-error"></div>
+    <button class="auth-btn auth-btn-primary" onclick="recoverSubmit()">SET NEW PASSWORD</button>
+    <button class="auth-btn auth-btn-secondary" onclick="nav('login')">← BACK</button>
+    <div style="font-size:10px;color:#667;line-height:1.5;text-align:center">No code saved? Ask the game owner to reset it for you.</div>
   </div>
 </div>
 
@@ -446,6 +462,7 @@ html,body{overscroll-behavior:none;-webkit-touch-callout:none}
     <button class="auth-btn auth-btn-primary" style="flex:1" onclick="nav('create')">+ NEW ACCOUNT</button>
     <button class="auth-btn auth-btn-secondary" style="flex:1" onclick="doLogout()">LOG OUT</button>
   </div>
+  <button class="auth-btn auth-btn-secondary" style="width:100%" onclick="recoveryGenerate(false)">🔑 RECOVERY CODE (use it if you forget your password)</button>
   <div id="acc-delete-confirm" style="display:none;background:#ff44440d;border:1px solid #ff444433;border-radius:5px;padding:14px;text-align:center;width:100%;margin-top:4px">
     <div style="font-size:12px;color:#ff4444;margin-bottom:10px">Delete account "<span id="acc-del-name"></span>"? This cannot be undone.</div>
     <input id="acc-del-password" class="auth-input" type="password" placeholder="Enter password to confirm" style="margin-bottom:10px">
@@ -1263,6 +1280,7 @@ async function doCreateAccount() {
       achievements: []
     });
     addRemembered(username);
+    setTimeout(() => { if (typeof recoveryGenerate === 'function') recoveryGenerate(true); }, 900);
     ['create-username','create-password','create-confirm'].forEach(id => {
       document.getElementById(id).value = '';
     });
@@ -8027,7 +8045,7 @@ async function adminSearch(staff) {
     const badge = (u.role === 'owner' ? '<span style="color:#ffcc33">👑 OWNER</span> ' : u.role === 'co_admin' ? '<span style="color:#44aaff">🛡️ CO-ADMIN</span> ' : '') + (u.banned ? '<span style="color:#ff5566">🚫 BANNED</span> ' : '') + ((u.features || []).includes('tuning') ? '<span style="color:#cc66ff">🔧 tuning</span>' : '');
     const canTouch = !me && u.role !== 'owner' && (isOwner() || !staffRow);
     return `<div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;padding:7px 9px;background:#ffffff08;border:1px solid #ffffff18;border-radius:8px"><div style="flex:1;min-width:120px"><b style="color:#fff">${escHtml(u.username || '?')}</b>${me ? ' (you)' : ''}<div style="font-size:10px">${badge}</div></div>` +
-      (canTouch ? `<button style="${_ab}" onclick="adminGift(${i})">🎁 Gift</button><button style="${_ab}" onclick="adminBan(${i})">${u.banned ? '✅ Unban' : '🚫 Ban'}</button><button style="${_ab}" onclick="adminFeature(${i})">🔧 Tuning</button>` + (isOwner() ? `<button style="${_ab}" onclick="adminRole(${i})">${u.role === 'co_admin' ? '⬇ Remove co-admin' : '⭐ Make co-admin'}</button>` : '') : '') + `</div>`;
+      (canTouch ? `<button style="${_ab}" onclick="adminGift(${i})">🎁 Gift</button><button style="${_ab}" onclick="adminBan(${i})">${u.banned ? '✅ Unban' : '🚫 Ban'}</button><button style="${_ab}" onclick="adminFeature(${i})">🔧 Tuning</button>` + (isOwner() ? `<button style="${_ab}" onclick="adminResetPw(${i})">🔑 Reset PW</button><button style="${_ab}" onclick="adminRole(${i})">${u.role === 'co_admin' ? '⬇ Remove co-admin' : '⭐ Make co-admin'}</button>` : '') : '') + `</div>`;
   }).join('');
 }
 async function adminCall(fn, args, ok) {
@@ -8054,6 +8072,49 @@ async function adminFeature(i) {
   const u = window._admRows[i], has = (u.features || []).includes('tuning');
   const feats = has ? (u.features || []).filter(f => f !== 'tuning') : (u.features || []).concat(['tuning']);
   if (await adminCall('admin_set_features', { target: u.user_id, feats }, `${u.username}: tuning board ${has ? 'removed' : 'granted'}`)) adminSearch();
+}
+
+/* ── Password recovery (see recovery_setup.sql) ── */
+function recoveryNewCode() {
+  const A = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789', b = new Uint8Array(16); crypto.getRandomValues(b);
+  return Array.from(b, x => A[x % A.length]).join('').replace(/(.{4})(?=.)/g, '$1-');
+}
+async function recoveryGenerate(isNew) {
+  if (!_sb || !_fbUser) { econToast('Sign in to an account first.', 2200); return; }
+  if (!isNew && !confirm('Make a NEW recovery code? Your old code will stop working.')) return;
+  const code = recoveryNewCode();
+  const r = await _sb.rpc('set_recovery_code', { code });
+  if (r.error) { econToast('❌ Could not save a recovery code' + (/function|schema/i.test(r.error.message) ? ' (owner: run recovery_setup.sql)' : ''), 3500); return; }
+  let el = document.getElementById('rec-overlay'); if (el) el.remove();
+  el = document.createElement('div'); el.id = 'rec-overlay';
+  el.style.cssText = 'position:fixed;inset:0;z-index:100002;background:#000c;display:flex;align-items:center;justify-content:center;padding:16px';
+  el.innerHTML = `<div style="background:#0a0a1e;border:1px solid #00ffff55;border-radius:12px;padding:22px;max-width:440px;text-align:center;color:#ddd">
+    <div style="font-size:34px">🔑</div><div style="letter-spacing:3px;color:#00ffff;font-weight:800;margin:4px 0 8px">YOUR RECOVERY CODE</div>
+    <div style="font-size:22px;letter-spacing:3px;font-family:monospace;color:#ffe066;background:#ffffff10;padding:12px;border-radius:8px;user-select:all">${code}</div>
+    <div style="font-size:12px;color:#aab;line-height:1.6;margin:12px 0">Write it down or screenshot it. If you ever forget your password, tap <b>Forgot password?</b> on the login screen and enter this code. It is only shown <b>once</b>.</div>
+    <button onclick="navigator.clipboard&&navigator.clipboard.writeText('${code}');this.textContent='Copied ✓'" style="${_ab}">📋 Copy</button>
+    <button onclick="document.getElementById('rec-overlay').remove()" style="${_ab};margin-left:8px;border-color:#44ff99;color:#44ff99">I SAVED IT</button></div>`;
+  document.body.appendChild(el);
+}
+async function recoverSubmit() {
+  const u = document.getElementById('rec-username').value.trim(), c = document.getElementById('rec-code').value.trim(), p = document.getElementById('rec-pass').value, err = document.getElementById('rec-error');
+  err.textContent = '';
+  if (!u || !c) { err.textContent = 'Enter your username and recovery code.'; return; }
+  if (p.length < 4) { err.textContent = 'Password must be at least 4 characters.'; return; }
+  if (!_sb) { err.textContent = 'No connection.'; return; }
+  err.style.color = '#8ab'; err.textContent = 'Checking…';
+  const r = await _sb.rpc('recover_password', { uname: u, code: c, newpw: p });
+  err.style.color = '';
+  if (r.error) { err.textContent = /wait/.test(r.error.message) ? 'Too many wrong tries — wait 15 minutes.' : /function|schema/i.test(r.error.message) ? 'Recovery is not set up yet (owner must run recovery_setup.sql).' : r.error.message; return; }
+  if (!r.data) { err.textContent = 'Wrong username or recovery code.'; return; }
+  document.getElementById('rec-code').value = ''; document.getElementById('rec-pass').value = '';
+  nav('login'); document.getElementById('login-username').value = u; document.getElementById('login-error').style.color = '#44ff99';
+  document.getElementById('login-error').textContent = '✅ Password changed — sign in with your new password.';
+}
+async function adminResetPw(i) {
+  const u = window._admRows[i], pw = prompt(`New password for ${u.username} (min 4 chars). Tell them privately:`, '');
+  if (!pw) return; if (pw.length < 4) { adminToast('❌ Too short'); return; }
+  await adminCall('admin_reset_password', { target: u.user_id, newpw: pw }, `Password reset for ${u.username}`);
 }
 async function adminRole(i) {
   const u = window._admRows[i], to = u.role === 'co_admin' ? 'user' : 'co_admin';
