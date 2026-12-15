@@ -1,6 +1,6 @@
 -- ════════════════════════════════════════════════════════════════
 --  PONG+ ADMIN SYSTEM — run this ONCE in Supabase → SQL Editor
---  1. Replace YOUR_USERNAME in the last statement with your game username.
+--  1. The owner account is already set to 1st_Acc_Jacob_Lee (last statement). Nobody else is admin.
 --  2. Click RUN. (Safe to re-run.)
 --  Roles: owner (you) · co_admin (can gift/ban normal players, cannot promote) · user
 --  All changes to other accounts go through the functions below, which check the
@@ -137,7 +137,7 @@ grant execute on function public.admin_find(text), public.admin_list(),
   public.admin_set_features(uuid,text[]), public.admin_gift(uuid,int,int,text,text),
   public.claim_gift(uuid) to authenticated;
 
--- ► FINAL STEP: make YOURSELF the owner (change YOUR_USERNAME, keep the quotes)
+-- ► FINAL STEP: makes the account 1st_Acc_Jacob_Lee the ONLY owner/admin
 insert into public.admin_flags(user_id, role)
-select id, 'owner' from public.profiles where username ilike 'YOUR_USERNAME'
+select id, 'owner' from public.profiles where lower(username) = lower('1st_Acc_Jacob_Lee')
 on conflict (user_id) do update set role = 'owner';

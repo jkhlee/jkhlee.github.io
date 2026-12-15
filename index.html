@@ -7909,7 +7909,7 @@ const isLocalDev = () => /^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.host
 // The tuning board (` key): staff, accounts granted the 'tuning' feature, or the developer's own localhost
 const canTune = () => isAdmin() || ADMIN.features.includes('tuning') || isLocalDev();
 
-function adminReset() { ADMIN.role = 'user'; ADMIN.banned = false; ADMIN.reason = ''; ADMIN.features = []; ADMIN.loaded = false; banRender(); }
+function adminReset() { _recAsked = false; ADMIN.role = 'user'; ADMIN.banned = false; ADMIN.reason = ''; ADMIN.features = []; ADMIN.loaded = false; banRender(); }
 
 async function adminRefresh() {
   if (!_sb || !_fbUser) { adminReset(); return; }
@@ -7925,7 +7925,7 @@ async function adminRefresh() {
     return;
   }
   banRender();
-  if (!ADMIN.banned) await adminClaimGifts();
+  if (!ADMIN.banned) { await adminClaimGifts(); recoveryAutoPrompt(); }
 }
 setInterval(() => { if (_fbUser && !document.hidden) adminRefresh(); }, 45000);
 
@@ -8095,6 +8095,12 @@ async function recoveryGenerate(isNew) {
     <button onclick="navigator.clipboard&&navigator.clipboard.writeText('${code}');this.textContent='Copied ✓'" style="${_ab}">📋 Copy</button>
     <button onclick="document.getElementById('rec-overlay').remove()" style="${_ab};margin-left:8px;border-color:#44ff99;color:#44ff99">I SAVED IT</button></div>`;
   document.body.appendChild(el);
+}
+// Everyone gets asked ONCE (on their next login) to save a recovery code — one tap, no setup
+let _recAsked = false;
+async function recoveryAutoPrompt() {
+  if (_recAsked || !_sb || !_fbUser) return; _recAsked = true;
+  try { const r = await _sb.rpc('has_recovery'); if (!r.error && r.data === false) recoveryGenerate(true); } catch(e) {}
 }
 async function recoverSubmit() {
   const u = document.getElementById('rec-username').value.trim(), c = document.getElementById('rec-code').value.trim(), p = document.getElementById('rec-pass').value, err = document.getElementById('rec-error');

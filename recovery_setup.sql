@@ -59,6 +59,12 @@ begin
   update auth.users set encrypted_password = extensions.crypt(newpw, extensions.gen_salt('bf')), updated_at = now() where id = target;
 end $$;
 
+-- Does the signed-in player already have a code? (the game asks once if not)
+create or replace function public.has_recovery() returns boolean
+language sql security definer stable set search_path = public as $$
+  select exists(select 1 from public.recovery where user_id = auth.uid())
+$$;
+grant execute on function public.has_recovery() to authenticated;
 grant execute on function public.set_recovery_code(text) to authenticated;
 grant execute on function public.recover_password(text, text, text) to anon, authenticated;
 grant execute on function public.admin_reset_password(uuid, text) to authenticated;
