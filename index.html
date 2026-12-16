@@ -5028,7 +5028,7 @@ function update(dt) {
   const p1 = game.p1, p2 = game.p2;
   const p1Charging = settings.physics && !!game.keys[controls.p1Charge] && p1.stamina > 5 && p1.chargeCooldown <= 0;
   const p1spd = PADDLE_SPEED * (1 + getPlayerDraftStacks(p1,'quickfeet') * 0.18) * (p1.turboTimer > 0 ? 1.5 : 1) * (p1Charging ? 0.8 : 1);
-  if (p1.frozenFor <= 0) {
+  if (p1.frozenFor <= 0 && !game._tutNoMove) {
     if (game.keys[controls.p1Up]) p1.dy = -p1spd;
     else if (game.keys[controls.p1Down]) p1.dy = p1spd;
     else p1.dy = 0;
@@ -5114,6 +5114,7 @@ function update(dt) {
   // Balls
   for (let bi = game.balls.length-1; bi >= 0; bi--) {
     const ball = game.balls[bi];
+    if (game._tutorial && !game._tutLive) { ball.x = CX; ball.y = CY; ball.vx = 0; ball.vy = 0; ball.spin = 0; continue; }   // tutorial: ball parked until a mission needs it
     if (ball.ghostTimer > 0) {
       ball.ghostTimer -= dt/60;
       // Phantom Hit: reveal fully once ball crosses the halfway line
@@ -7705,27 +7706,27 @@ function t2Steps() {
   return [
     { title:"Hi, I'm Ping!", info:true, pose:'happy', nextLabel:"LET'S GO →",
       text:() => `I'm the little ball you'll be chasing around — and I'm going to teach you everything! This is the <b>real game</b> with a friendly trainer, and nothing here counts toward your stats. I'll wait for you to try each move.` },
-    { title:'1 · Move', goal:150, unit:'px', pose:'neutral',
+    { title:'1 · Move', move:true, goal:150, unit:'px', pose:'neutral',
       text:() => `First, let's get you moving! ${tt('Slide your paddle up and down with '+kb(controls.p1Up)+' and '+kb(controls.p1Down)+'.', 'Drag your thumb <b>up and down</b> on the <b>left strip</b> to slide your paddle.')}`,
       init:() => { T2.v.last = game.p1.y; T2.v.moved = 0; },
       tick:() => { T2.v.moved += Math.abs(game.p1.y - T2.v.last); T2.v.last = game.p1.y; return T2.v.moved; } },
-    { title:'2 · Hit me back!', goal:3, unit:'returns', pose:'determined',
+    { title:'2 · Hit me back!', ball:true, goal:3, unit:'returns', pose:'determined',
       text:() => `Here I come! Line up with me and <b>hit me back</b> 3 times. Where I land on your paddle changes my angle.`,
       init:() => { T2.v.hits = 0; }, tick:() => T2.v.hits },
-    { title:'3 · Spin', goal:2, unit:'spin hits', pose:'surprised',
+    { title:'3 · Spin', ball:true, goal:2, unit:'spin hits', pose:'surprised',
       text:() => `Whoa, I'm getting dizzy! <b>Move</b> your paddle (${tt(kb(controls.p1Up)+'/'+kb(controls.p1Down),'keep sliding on the left strip')}) <i>while</i> I hit it and you'll put spin on me — I'll curve! Do it twice.`,
       init:() => { T2.v.spins = 0; }, tick:() => T2.v.spins },
-    { title:'4 · Charge shot', goal:1, unit:'charge shot', pose:'determined',
+    { title:'4 · Charge shot', ball:true, goal:1, unit:'charge shot', pose:'determined',
       text:() => `Time for power! <b>Hold</b> ${tt(kb(controls.p1Charge),'the <b>⚡ button</b> on the right')} — your paddle glows and the stamina bar drains. <b>Release</b> just as I arrive and I'll rocket away!`,
       init:() => { game.p1.stamina = 100; game.p1.chargeCooldown = 0; T2.v.c0 = game._chargeHits || 0; },
       tick:() => (game._chargeHits || 0) - T2.v.c0 },
-    { title:'5 · Dash', goal:1, unit:'dash', pose:'cool',
+    { title:'5 · Dash', ball:true, goal:1, unit:'dash', pose:'cool',
       text:() => `Can't reach me? <b>Double-tap</b> ${tt(kb(controls.p1Up)+' or '+kb(controls.p1Down),'the top or bottom of the left strip')} to dash across the court. It costs stamina, so save it for emergencies!`,
       init:() => { game.p1.stamina = 100; T2.v.d0 = game._dashes || 0; }, tick:() => (game._dashes || 0) - T2.v.d0 },
     { title:'6 · Turbo', goal:1, unit:'turbo', pose:'happy',
       text:() => `Power-up cards give you abilities. I've lent you <b>Turbo</b>! ${tt('Press '+kb('KeyD'),'Tap the <b>🚀 button</b>')} for 5 seconds of extra speed and charge power.`,
       init:() => { T2.grant('turbo'); T2.v.t = 0; }, tick:() => { if (game.p1.turboTimer > 0) T2.v.t = 1; return T2.v.t; } },
-    { title:'7 · Supernova', goal:2, unit:'of 2', pose:'surprised',
+    { title:'7 · Supernova', ball:true, goal:2, unit:'of 2', pose:'surprised',
       text:() => `My favourite: <b>Supernova</b>! ${tt('Press '+kb('KeyE'),'Tap the <b>💥 button</b>')} to arm it, then charge (${tt(kb(controls.p1Charge),'⚡')}) and release for an <b>8× power</b> shot. Hold on tight!`,
       init:() => { T2.grant('supernova'); T2.v.armed = 0; game.p1.supernovaCooldown = 0; game.p1.stamina = 100; },
       tick:() => { if (game.p1.snovaArmed) T2.v.armed = 1; return game.p1.supernovaCooldown > 0 ? 2 : T2.v.armed; } },
@@ -7774,7 +7775,7 @@ function startTutorial(force) {
   settings.ballSpeed = 'normal'; settings.puVariant = 'random'; settings.infiniteStamina = false; settings.infinitePowerups = false;
   DEV_CFG.ballBaseSpeed = 3.8;
   game.mode = 'classic'; game.opponent = 'easy';
-  game._tutorial = true; game._tmtGame = false;
+  game._tutorial = true; game._tmtGame = false; game._tutLive = false; game._tutNoMove = true;
   startGame();
   game.p2.name = 'TRAINER';
   game.draftTimer = 1e9;
@@ -7783,6 +7784,24 @@ function startTutorial(force) {
   t2Show();
 }
 
+function tutHoldBall() {
+  game.p1.y = game._tutNoMove ? CY : game.p1.y; game.p2.y = CY;
+  const b = game.balls[0]; if (!b) return;
+  b.x = CX; b.y = CY; b.vx = 0; b.vy = 0; b.spin = 0; b.trail = []; b._lastHitter = null;
+}
+// Serve from the middle, random angle, ALWAYS toward the player (tutorial only)
+function tutServe() {
+  if (!game._tutorial || !game._tutLive) return;
+  const b = makeBall(1);
+  b.x = CX; b.y = CY;
+  b.vx = -Math.abs(b.vx);
+  game.balls = [b]; game.rallyCount = 0;
+  spawnParticles(CX, CY, '#ffffff', 12, false);
+}
+function tutServeLater(ms) {
+  const tok = T2._serveTok;
+  setTimeout(() => { if (T2.on && T2._serveTok === tok && game._tutLive) tutServe(); }, ms);
+}
 function tutDummyAI(dt) {
   const b = game.balls[0], p2 = game.p2;
   if (!b) { p2.dy = 0; return; }
@@ -7791,12 +7810,12 @@ function tutDummyAI(dt) {
   p2.dy = Math.max(-spd, Math.min(spd, (tgt - p2.y) * 0.25));
 }
 function tutOnGoal(side) {
-  const b = makeBall(1);
-  b.vx = -Math.abs(b.vx); // serve toward the player
-  game.balls = [b];
+  // missed: park the ball in the middle, wait one second, then serve again toward the player
+  game.balls = [makeBall(1)]; tutHoldBall();
   game.rallyCount = 0;
   game.p1.chargeLevel = 0; game.p1.charging = false;
-  spawnParticles(CX, CY, '#ffffff', 12, false);
+  T2._serveTok = (T2._serveTok || 0) + 1;
+  if (game._tutLive) tutServeLater(1000);
 }
 
 function t2Tick() {
@@ -7832,6 +7851,11 @@ function t2Advance() {
 function t2Show() {
   const st = T2.steps[T2.idx];
   T2.v.prevHitter = undefined;
+  // The ball and paddle stay parked in the middle until a mission needs them
+  game._tutNoMove = !(st.ball || st.move) || !!st.info;
+  game._tutLive = !!(st.ball && !st.info);
+  T2._serveTok = (T2._serveTok || 0) + 1;
+  if (game._tutLive) { tutHoldBall(); tutServeLater(1000); } else { tutHoldBall(); }
   if (st.init) st.init();
   T2.pose(st.pose || 'neutral');
   document.getElementById('tut2-step').textContent = `TRAINING · STEP ${T2.idx + 1} / ${T2.steps.length}`;
@@ -7953,7 +7977,7 @@ function t2Restore() {
   Object.assign(settings, T2.snap.settings);
   game.mode = T2.snap.mode; game.opponent = T2.snap.opponent; _selectedBot = T2.snap.sel;
   DEV_CFG.ballBaseSpeed = T2.snap.ball;
-  game._tutorial = false; game._activeBot = null;
+  game._tutorial = false; game._tutLive = false; game._tutNoMove = false; game._activeBot = null;
   BALL_R = settings.bigBall ? 14 : 8;
   T2.snap = null;
 }
