@@ -368,7 +368,7 @@ body{background:radial-gradient(ellipse at center,#12122a 0%,#05050f 70%);color:
 #mc-turbo.cool,#mc-nova.cool{opacity:.35}
 #mc-turbo.live{background:#ff880055;box-shadow:0 0 16px #ff8800aa}
 #mc-nova.live{background:#ff44ff55;box-shadow:0 0 16px #ff44ffaa}
-#mc-pause{position:absolute;top:calc(8px + env(safe-area-inset-top,0px));width:38px;height:38px;border-radius:50%;border:1.5px solid #ffffff44;background:#ffffff10;color:#ddd;font-size:15px;display:flex;align-items:center;justify-content:center;pointer-events:auto;touch-action:none;-webkit-tap-highlight-color:transparent}
+#mc-pause{position:absolute;top:calc(8px + env(safe-area-inset-top,0px));width:28px;height:28px;border-radius:8px;border:1px solid #ffffff1f;background:#ffffff06;color:#ffffff66;display:flex;align-items:center;justify-content:center;pointer-events:auto;touch-action:none;-webkit-tap-highlight-color:transparent;opacity:.8}
 html,body{overscroll-behavior:none;-webkit-touch-callout:none}
 #mc-charge-btn.pressed{background:#ff990033;border-color:#ff9900;box-shadow:0 0 16px #ff990066}
 /* 2P mode shows second slide on right */
@@ -1084,7 +1084,7 @@ html,body{overscroll-behavior:none;-webkit-touch-callout:none}
 
 <!-- Mobile touch controls — shown only during gameplay on touch+landscape -->
 <div id="mobile-controls">
-  <div id="mc-pause" aria-label="Pause">⏸</div>
+  <div id="mc-pause" aria-label="Pause"><svg viewBox="0 0 24 24" width="14" height="14" style="pointer-events:none"><rect x="5" y="4" width="5" height="16" rx="1.6" fill="currentColor"/><rect x="14" y="4" width="5" height="16" rx="1.6" fill="currentColor"/></svg></div>
   <!-- Left: P1 vertical slide zone -->
   <div id="mc-left">
     <div id="mc-slide-zone">
@@ -4256,6 +4256,7 @@ function collideBallPaddle(ball, player, pX, isLeft) {
 
   clampSpeed(ball);
   ball.speed = getSpeed(ball);
+  game._stallT = 0;
   game.rallyCount++;
   if (game.rallyCount > game.maxRallyThisGame) game.maxRallyThisGame = game.rallyCount;
 
@@ -4395,6 +4396,12 @@ function handleScore(side) {
 
   if (checkWin()) return;
 
+  resetAfterPoint(side);
+}
+
+/* Reset paddles, ball and countdown after a point (or a stalemate, side = null) */
+function resetAfterPoint(side) {
+  game._stallT = 0;
   // Reset positions but KEEP power-up effects
   game._rz = (game._rz || 0) + 1; game._p2rep = null;   // online: tells the guest to snap its predicted paddle
   game.p1.y = CY; game.p1.dy = 0; game.p1.frozenFor = 0; game.p1.rewindUsed = false;
@@ -4405,7 +4412,7 @@ function handleScore(side) {
   recalcPaddleHeight();
   // Second Wind: the player who just conceded gets a fresh start
   { const conceder = side === 'left' ? game.p1 : game.p2;
-    if (getPlayerDraftStacks(conceder, 'secondwind')) { conceder.stamina = 100; conceder.dashCooldown = 0; conceder.chargeCooldown = 0; spawnParticles(conceder === game.p1 ? 30 : W - 30, CY, '#aaffee', 14, true); } }
+    if (side && getPlayerDraftStacks(conceder, 'secondwind')) { conceder.stamina = 100; conceder.dashCooldown = 0; conceder.chargeCooldown = 0; spawnParticles(conceder === game.p1 ? 30 : W - 30, CY, '#aaffee', 14, true); } }
 
   game.powerups = [];
   game.balls = [];
@@ -4783,7 +4790,7 @@ function startGame() {
   }
 
   game.particles = []; game.powerups = []; game.powerupTimer = 0;
-  game.rallyCount = 0; game.maxRallyThisGame = 0;
+  game.rallyCount = 0; game.maxRallyThisGame = 0; game._stallT = 0;
   game._maxDeficit_p1 = 0; game._maxDeficit_p2 = 0;
   game.timeLeft = 60; game.flashAlpha = 0; game.flashColor = null;
   game.scoreFlash = { p1:0, p2:0 };
@@ -5092,6 +5099,17 @@ function update(dt) {
 
   // Goal text fade
   if (game.goalText && game.goalText.timer > 0) game.goalText.timer -= dt / 60;
+
+  // Stalemate: 15 s with no paddle touching the ball (e.g. a perfectly vertical shot) -> no point, re-serve
+  if (!game._onlineGuest && !game._tutorial && game.mode !== 'multiball' && game.running && !game._finisher) {
+    game._stallT = (game._stallT || 0) + dt / 60;
+    if (game._stallT >= 15) {
+      game._stallT = 0;
+      game.goalText = { text:'STALEMATE', color:'#ffffff', timer: 1.5 };
+      resetAfterPoint(null);
+      return;
+    }
+  }
 
   // Balls
   for (let bi = game.balls.length-1; bi >= 0; bi--) {
@@ -8015,7 +8033,7 @@ function placeMobilePause() {
   const pb = document.getElementById('mc-pause'), cv = document.getElementById('game-canvas');
   if (!pb || !cv || cv.offsetParent === null) return;
   const r = cv.getBoundingClientRect();
-  pb.style.right = 'auto'; pb.style.left = Math.round(r.right - 38 - 8) + 'px'; pb.style.top = Math.round(Math.max(r.top, 0) + 8) + 'px';
+  pb.style.right = 'auto'; pb.style.left = Math.round(r.right - 28 - 8) + 'px'; pb.style.top = Math.round(Math.max(r.top, 0) + 8) + 'px';
 }
 window.addEventListener('resize', () => { try { placeMobilePause(); } catch(e) {} });
 window.addEventListener('orientationchange', () => setTimeout(() => { try { placeMobilePause(); } catch(e) {} }, 300));
@@ -8033,14 +8051,23 @@ function adminFab() {
   // faint while a match is on screen so it is not in the way
   const inMatch = game.running && document.getElementById('screen-game').classList.contains('active');
   f.style.display = 'flex'; f.style.opacity = (IS_TOUCH && inMatch) ? '.3' : '.75';
-  // Phones: during a match park it in the dark margin just LEFT of the playfield (never over gameplay or other buttons)
-  if (IS_TOUCH || window.innerWidth <= 700) {
-    const cv = document.getElementById('game-canvas');
-    if (inMatch && cv) {
-      const r = cv.getBoundingClientRect();
-      f.style.width = f.style.height = '28px'; f.style.fontSize = '14px'; f.style.left = Math.max(2, Math.round(r.left - 30)) + 'px'; f.style.top = Math.round(Math.max(r.top, 0) + 2) + 'px';
-    } else { f.style.width = f.style.height = '34px'; f.style.fontSize = '17px'; f.style.left = 'calc(env(safe-area-inset-left,0px) + 8px)'; f.style.top = 'calc(env(safe-area-inset-top,0px) + 8px)'; }
-  } else { f.style.left = '8px'; f.style.top = '8px'; }
+  // During a match park it in the dark margin just LEFT of the playfield (never over gameplay or other buttons).
+  // If the window is nearly square (no side margin) use the strip above the playfield, else the screen corner.
+  const cv = document.getElementById('game-canvas');
+  const touch = IS_TOUCH || window.innerWidth <= 700;
+  if (document.getElementById('screen-game').classList.contains('active') && cv) {
+    const r = cv.getBoundingClientRect();
+    if (r.left >= 32) {
+      f.style.width = f.style.height = '28px'; f.style.fontSize = '14px';
+      f.style.left = Math.max(2, Math.round(r.left - 30)) + 'px'; f.style.top = Math.round(Math.max(r.top, 0) + 2) + 'px';
+    } else if (r.top >= 42) {
+      f.style.width = f.style.height = '30px'; f.style.fontSize = '15px'; f.style.left = '8px'; f.style.top = '6px';
+    } else {
+      f.style.width = f.style.height = '24px'; f.style.fontSize = '12px'; f.style.left = '2px'; f.style.top = '2px';
+    }
+  } else if (touch) {
+    f.style.width = f.style.height = '34px'; f.style.fontSize = '17px'; f.style.left = 'calc(env(safe-area-inset-left,0px) + 8px)'; f.style.top = 'calc(env(safe-area-inset-top,0px) + 8px)';
+  } else { f.style.width = f.style.height = '34px'; f.style.fontSize = '17px'; f.style.left = '8px'; f.style.top = '8px'; }
 }
 setInterval(() => { try { adminFab(); } catch(e) {} }, 1000);
 
