@@ -1135,14 +1135,16 @@ function getActiveAccount() {
 const BACKUP_PREFIX = 'pongplus_backup_';
 function readBackup(uid) { try { return JSON.parse(localStorage.getItem(BACKUP_PREFIX + uid)) || null; } catch(e) { return null; } }
 function writeBackup() {
-  if (!_fbUser || !_fbCache) return;
+  if (!_fbUser || !_fbCache || _fbCache._uid !== _fbUser.id) return;   // never write one account's data under another's id
   try { localStorage.setItem(BACKUP_PREFIX + _fbUser.id, JSON.stringify({ stats: _fbCache.stats, achievements: _fbCache.achievements, t: Date.now() })); } catch(e) {}
 }
 const _sleep = ms => new Promise(r => setTimeout(r, ms));
-let _loadingCache = null;
+let _loadingCache = null, _loadingUid = null;
 async function loadUserCache(uid) {
   if (!_sb) return;
-  if (_loadingCache) return _loadingCache;
+  if (_loadingCache && _loadingUid === uid) return _loadingCache;
+  if (_loadingCache) { try { await _loadingCache; } catch(e) {} }   // another account is still loading: wait, never share its result
+  _loadingUid = uid;
   _loadingCache = (async () => {
     let data = null, failed = false;
     for (let i = 0; i < 4; i++) {
@@ -1168,7 +1170,8 @@ async function loadUserCache(uid) {
       if (merged.length !== srvAch.length) needPush = true;
       ach = merged;
     }
-    _fbCache = { username: (data && data.username) || _fbUser?.username, stats: stats || {}, achievements: ach || [] };
+    if (!_fbUser || _fbUser.id !== uid) return;   // the user switched accounts while this was loading: drop it
+    _fbCache = { _uid: uid, username: (data && data.username) || _fbUser?.username, stats: stats || {}, achievements: ach || [] };
     if (data && data.username && _fbUser) _fbUser.username = data.username;
     // If the server could not be read we must NOT overwrite it with a blank/stale profile
     _fbCache._unsafe = failed;
@@ -1190,12 +1193,12 @@ function adoptAccountLocals() {
 /* Serialised, retrying write to Supabase (latest state always wins) */
 let _syncBusy = false, _syncDirty = false, _syncTry = 0;
 function pushProfile() {
-  if (!_sb || !_fbUser || !_fbCache || _fbCache._unsafe) return;
+  if (!_sb || !_fbUser || !_fbCache || _fbCache._unsafe || _fbCache._uid !== _fbUser.id) return;
   _syncDirty = true;
   if (_syncBusy) return;
   (async () => {
     _syncBusy = true;
-    while (_syncDirty && _sb && _fbUser && _fbCache && !_fbCache._unsafe) {
+    while (_syncDirty && _sb && _fbUser && _fbCache && !_fbCache._unsafe && _fbCache._uid === _fbUser.id) {
       _syncDirty = false;
       try {
         const r = await _sb.from('profiles').update({ stats: _fbCache.stats, achievements: _fbCache.achievements }).eq('id', _fbUser.id).select('id');
@@ -1508,6 +1511,7 @@ if (_sb) {
       _fbUser = session.user;
       // Token refreshes / tab re-focus fire this again: never reload data or yank the player to the menu mid-game
       if (_authUid === session.user.id && _fbCache) return;
+      if (_fbCache && _fbCache._uid !== session.user.id) _fbCache = null;   // previous account's data must never be saved into this one
       _authUid = session.user.id;
       await loadUserCache(session.user.id);
       if (typeof adminRefresh === 'function') await adminRefresh();
@@ -6771,6 +6775,7 @@ const ARENA_DEFS = [
   { id:'maze',      name:'Neon Maze',      price:650, desc:'S-shaped walls force clever angles.' },
 ];
 function ownedArenaList() {
+  if (typeof isAdmin === 'function' && isAdmin()) return ARENA_DEFS.map(a => a.id);   // staff: every map unlocked
   const s = loadStats();
   return ARENA_DEFS.filter(a => a.price === 0 || (s.ownedArenas || []).includes(a.id)).map(a => a.id);
 }
@@ -7999,6 +8004,7 @@ async function adminRefresh() {
     return;
   }
   banRender(); adminFab();
+  try { if (ADMIN.role === 'owner' && _fbCache && _fbCache._uid === _fbUser.id && _fbCache.stats && _fbCache.stats.adminInf === undefined) { const st = loadStats(); st.adminInf = true; st.coins = ADMIN_INF; saveStats(st); } } catch(e) {}
   if (!ADMIN.banned) { await adminClaimGifts(); recoveryAutoPrompt(); }
 }
 setInterval(() => { if (_fbUser && !document.hidden) adminRefresh(); }, 45000);
