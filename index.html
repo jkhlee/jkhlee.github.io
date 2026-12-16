@@ -1465,12 +1465,31 @@ function renderAccountList() {
   }).join('');
 }
 
-function updateMenuAccountIndicator() {
-  const el = document.getElementById('acc-indicator-name');
-  if (!el) return;
-  el.textContent = _fbUser?.username || 'GUEST';
-  el.style.color = _fbUser ? '#00ffff88' : '#ffffff33';
+function currentAccountName() {
+  if (!_fbUser) return null;
+  return (_fbCache && _fbCache.username) || ((_fbUser.email || '').split('@')[0]) || 'player';
 }
+function updateMenuAccountIndicator() {
+  const nm = currentAccountName();
+  const el = document.getElementById('acc-indicator-name');
+  if (el) { el.textContent = nm || 'GUEST'; el.style.color = nm ? '#00ffff88' : '#ffffff33'; }
+  accountChip();
+}
+// Small always-visible "who am I playing as" chip (every screen except during a match)
+function accountChip() {
+  let c = document.getElementById('acc-chip');
+  if (!c) {
+    c = document.createElement('div'); c.id = 'acc-chip';
+    c.style.cssText = 'position:fixed;right:8px;bottom:6px;max-width:46vw;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;padding:3px 9px;border-radius:12px;background:#08081acc;border:1px solid #ffffff22;font-size:11px;letter-spacing:.5px;z-index:996;pointer-events:none;font-family:inherit';
+    document.body.appendChild(c);
+  }
+  const nm = currentAccountName();
+  c.textContent = nm ? '👤 ' + nm : '👤 Guest (not saved)';
+  c.style.color = nm ? '#7fe9ff' : '#ffffff77';
+  const inMatch = game && game.running && document.getElementById('screen-game')?.classList.contains('active');
+  c.style.display = inMatch ? 'none' : 'block';
+}
+setInterval(() => { try { accountChip(); } catch(e) {} }, 1000);
 
 /* ════════════════════════════════════════════════════════════
    AUTH STATE LISTENER (Supabase) — drives all screen navigation
