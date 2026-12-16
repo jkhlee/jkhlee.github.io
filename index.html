@@ -8174,9 +8174,9 @@ async function recoveryGenerate(isNew) {
   el = document.createElement('div'); el.id = 'rec-overlay';
   el.style.cssText = 'position:fixed;inset:0;z-index:100002;background:#000c;display:flex;align-items:center;justify-content:center;padding:16px';
   el.innerHTML = `<div style="background:#0a0a1e;border:1px solid #00ffff55;border-radius:12px;padding:22px;max-width:440px;text-align:center;color:#ddd">
-    <div style="font-size:34px">🔑</div><div style="letter-spacing:3px;color:#00ffff;font-weight:800;margin:4px 0 8px">YOUR RECOVERY CODE</div>
+    <div style="font-size:34px">🔑</div><div style="font-size:11px;letter-spacing:2px;color:#aab">FOR ACCOUNT</div><div style="font-size:20px;font-weight:800;color:#fff;word-break:break-all;margin:2px 0 8px">${(((_fbCache && _fbCache.username) || (_fbUser.email || '').split('@')[0] || 'player')+'').replace(/[<>&]/g,'')}</div><div style="letter-spacing:3px;color:#00ffff;font-weight:800;margin:4px 0 8px">YOUR RECOVERY CODE</div>
     <div style="font-size:22px;letter-spacing:3px;font-family:monospace;color:#ffe066;background:#ffffff10;padding:12px;border-radius:8px;user-select:all">${code}</div>
-    <div style="font-size:12px;color:#aab;line-height:1.6;margin:12px 0">Write it down or screenshot it. If you ever forget your password, tap <b>Forgot password?</b> on the login screen and enter this code. It is only shown <b>once</b>.</div>
+    <div style="font-size:12px;color:#aab;line-height:1.6;margin:12px 0">Write it down or screenshot it — include the account name above. If you ever forget your password, tap <b>Forgot password?</b> on the login screen and enter this code. It is only shown <b>once</b>.</div>
     <button onclick="navigator.clipboard&&navigator.clipboard.writeText('${code}');this.textContent='Copied ✓'" style="${_ab}">📋 Copy</button>
     <button onclick="document.getElementById('rec-overlay').remove()" style="${_ab};margin-left:8px;border-color:#44ff99;color:#44ff99">I SAVED IT</button></div>`;
   document.body.appendChild(el);
