@@ -3677,31 +3677,31 @@ function updateDraft(dt) {
 ════════════════════════════════════════════════════════════ */
 const AI_PROFILES = {
   // Generic tiers (used as fallbacks)
-  easy:   { speed:0.50, error:45, charges:true,  chargeMistake:0.60, chargeRate:0.020, updateRate:16, dashMargin:2.5,
+  easy:   { speed:1.00, error:45, charges:true,  chargeMistake:0.60, chargeRate:0.020, updateRate:16, dashMargin:2.5,
             personality:'passive',   aimsForEdge:false, campsCenter:true  },
-  medium: { speed:0.75, error:22, charges:true,  chargeMistake:0.25, chargeRate:0.030, updateRate:10, dashMargin:2.0,
+  medium: { speed:1.00, error:22, charges:true,  chargeMistake:0.25, chargeRate:0.030, updateRate:10, dashMargin:2.0,
             personality:'balanced',  aimsForEdge:false, campsCenter:false },
-  hard:   { speed:0.96, error:6,  charges:true,  chargeMistake:0.05, chargeRate:0.055, updateRate:6,  dashMargin:1.6,
+  hard:   { speed:1.00, error:6,  charges:true,  chargeMistake:0.05, chargeRate:0.055, updateRate:6,  dashMargin:1.6,
             personality:'aggressive',aimsForEdge:true,  campsCenter:false },
-  god:    { speed:1.20, error:0,  charges:true,  chargeMistake:0.00, chargeRate:0.060, updateRate:1,  dashMargin:1.3,
+  god:    { speed:1.00, error:0,  charges:true,  chargeMistake:0.00, chargeRate:0.060, updateRate:1,  dashMargin:1.3,
             personality:'god',       aimsForEdge:true,  campsCenter:false },
 
   // Named bot profiles — genuinely distinct behaviour
-  bob:  { speed:0.38, error:72, charges:true, chargeMistake:0.85, chargeRate:0.012, updateRate:24, dashMargin:3.5,
+  bob:  { speed:1.00, error:72, charges:true, chargeMistake:0.85, chargeRate:0.012, updateRate:24, dashMargin:3.5,
           personality:'clumsy',    aimsForEdge:false, campsCenter:true,
           driftChance:0.28 },   // randomly goes the wrong way
-  greg: { speed:0.72, error:30, charges:true, chargeMistake:0.35, chargeRate:0.025, updateRate:14, dashMargin:2.2,
+  greg: { speed:1.00, error:30, charges:true, chargeMistake:0.35, chargeRate:0.025, updateRate:14, dashMargin:2.2,
           personality:'analytical',aimsForEdge:false, campsCenter:false,
           freezeChance:0.12 },  // sometimes "overthinks" and pauses
-  zara: { speed:1.02, error:8,  charges:true, chargeMistake:0.04, chargeRate:0.075, updateRate:5,  dashMargin:1.5,
+  zara: { speed:1.00, error:8,  charges:true, chargeMistake:0.04, chargeRate:0.075, updateRate:5,  dashMargin:1.5,
           personality:'berserker',aimsForEdge:true,  campsCenter:false,
           alwaysCharge:true },  // charges almost every opportunity
-  void: { speed:1.25, error:0,  charges:true, chargeMistake:0.00, chargeRate:0.065, updateRate:1,  dashMargin:1.2,
+  void: { speed:1.00, error:0,  charges:true, chargeMistake:0.00, chargeRate:0.065, updateRate:1,  dashMargin:1.2,
           personality:'god',    aimsForEdge:true,  campsCenter:false },
-  cleo: { speed:0.94, error:5,  charges:true, chargeMistake:0.03, chargeRate:0.040, updateRate:7,  dashMargin:1.6,
+  cleo: { speed:1.00, error:5,  charges:true, chargeMistake:0.03, chargeRate:0.040, updateRate:7,  dashMargin:1.6,
           personality:'clinical',aimsForEdge:true, campsCenter:false,
           cornerBias:0.45 },    // always aims corners, never panics
-  rex:  { speed:0.90, error:42, charges:true, chargeMistake:0.50, chargeRate:0.080, updateRate:8,  dashMargin:1.8,
+  rex:  { speed:1.00, error:42, charges:true, chargeMistake:0.50, chargeRate:0.080, updateRate:8,  dashMargin:1.8,
           personality:'chaotic', aimsForEdge:false, campsCenter:false,
           burstChance:0.20 },   // random speed bursts, charges recklessly
 };
