@@ -7942,7 +7942,7 @@ function tut2Exit(markDone) {
    you are not staff, every admin call is rejected.
 ════════════════════════════════════════════════════════════ */
 const ADMIN = { role:'user', banned:false, reason:'', features:[], loaded:false };
-const ADMIN_INF = 999999999;
+const ADMIN_INF = 999999;
 const isAdmin = () => ADMIN.role === 'owner' || ADMIN.role === 'co_admin';
 const isOwner = () => ADMIN.role === 'owner';
 const isLocalDev = () => /^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname);
