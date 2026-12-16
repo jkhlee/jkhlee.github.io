@@ -3316,13 +3316,14 @@ function musicGoalSpike() {
   if (!music._audio) return;
   const a = music._audio;
   const prev = a.volume;
+  const base = music._wantTrack === 'game' ? 0.07 : 0.22;
   a.volume = Math.min(1, prev * 3.5);
   // Fade back down
   let t = 0;
   const fade = setInterval(() => {
     t += 0.08;
-    a.volume = Math.max(0.22, a.volume * 0.88);
-    if (t >= 1.5 || a.volume <= 0.23) { a.volume = 0.22; clearInterval(fade); }
+    a.volume = Math.max(base, a.volume * 0.88);
+    if (t >= 1.5 || a.volume <= base + 0.01) { a.volume = base; clearInterval(fade); }
   }, 80);
 }
 
@@ -5742,20 +5743,38 @@ handleResize();
 
 // Unlock audio on first user gesture (browsers block autoplay until then)
 function _unlockAudio() {
+  if (music._unlocked) return;   // 3 listeners (click/key/touch) used to each restart the song once
   const a = music._getAudio();
   // Silently play then pause — this unlocks the element so future async .play() calls work
+  if (music._unlocking) return; music._unlocking = true;
   a.muted = true;
   const p = a.play();
   if (p) p.then(() => {
     a.pause();
     a.muted = false;
     a.currentTime = 0;
-    music._unlocked = true;
+    music._unlocked = true; music._unlocking = false;
     // Start whichever track was pending when the page first loaded
     if (music._wantTrack === 'game') music._tryPlay(0.07);
     else music._tryPlay(0.22);
-  }).catch(() => { a.muted = false; });
+  }).catch(() => { a.muted = false; music._unlocking = false; });
 }
+// Watchdog: if the browser pauses the music (tab switch, stall, a rejected play()), bring it back
+(function musicWatchdog() {
+  const want = () => music._unlocked && music._wantTrack && settings.sound !== false;
+  const vol  = () => music._wantTrack === 'game' ? 0.07 : 0.22;
+  function revive() {
+    try {
+      if (!want() || !music._audio) return;
+      const a = music._audio;
+      if (a.paused || a.ended) { a.volume = vol() * (typeof music._userVol === 'number' ? music._userVol : 1); a.play().catch(() => {}); }
+      else if (a.volume > 0.4) a.volume = vol();   // a goal "spike" must never leave the song loud
+    } catch(e) {}
+  }
+  setInterval(revive, 1500);
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) revive(); });
+  window.addEventListener('focus', revive);
+})();
 document.addEventListener('click',      _unlockAudio, { once: true });
 document.addEventListener('keydown',    _unlockAudio, { once: true });
 document.addEventListener('touchstart', _unlockAudio, { once: true });
@@ -6607,7 +6626,10 @@ function devSync() {
   document.getElementById('dv-hs-v').textContent = DEV_CFG.hitstopMs;
 }
 function devToggle() {
-  if (typeof canTune === 'function' && !canTune()) return;
+  if (typeof canTune === 'function' && !canTune()) {
+    try { if (_fbUser && typeof adminRefresh === 'function') { adminRefresh(); if (typeof adminToast === 'function') adminToast('🔄 Checking admin access… try again in a moment'); } } catch(e) {}
+    return;
+  }
   const el = document.getElementById('dev-overlay');
   const ab = document.getElementById('dev-admin-btn'); if (ab) ab.style.display = (typeof isAdmin === 'function' && isAdmin()) ? '' : 'none';
   const opening = !el.classList.contains('open');
@@ -7935,11 +7957,14 @@ async function adminRefresh() {
     const r = await _sb.from('admin_flags').select('*').eq('user_id', _fbUser.id).maybeSingle();
     if (r.error) throw r.error;
     const d = r.data || {};
+    ADMIN._tries = 0; ADMIN._err = '';
     ADMIN.role = d.role || 'user'; ADMIN.banned = !!d.banned; ADMIN.reason = d.ban_reason || ''; ADMIN.features = d.features || []; ADMIN.loaded = true;
     try { if (ADMIN.banned) localStorage.setItem('pongplus_ban_' + _fbUser.id, ADMIN.reason || '1'); else localStorage.removeItem('pongplus_ban_' + _fbUser.id); } catch(e) {}
   } catch(e) {
     // Network/table problem: keep what we knew. A previously-seen ban stays in force while offline.
     try { const b = localStorage.getItem('pongplus_ban_' + _fbUser.id); if (b !== null) { ADMIN.banned = true; ADMIN.reason = b === '1' ? '' : b; } } catch(_) {}
+    ADMIN._err = String(e && e.message || e); ADMIN._tries = (ADMIN._tries || 0) + 1;
+    if (ADMIN._tries <= 6) setTimeout(adminRefresh, 4000 * ADMIN._tries);
     return;
   }
   banRender(); adminFab();
@@ -7958,9 +7983,9 @@ function adminFab() {
     f.addEventListener('click', go); f.addEventListener('touchstart', go, { passive: false });
     document.body.appendChild(f);
   }
-  // hide on a touch device while a match is on screen so it can't be hit by accident
+  // faint while a match is on screen so it is not in the way
   const inMatch = game.running && document.getElementById('screen-game').classList.contains('active');
-  f.style.display = (IS_TOUCH && inMatch) ? 'none' : 'flex';
+  f.style.display = 'flex'; f.style.opacity = (IS_TOUCH && inMatch) ? '.3' : '.75';
 }
 setInterval(() => { try { adminFab(); } catch(e) {} }, 1000);
 
@@ -8033,7 +8058,8 @@ function adminTab(tab) {
       <button style="${_ab}" onclick="adminSetLevel(MAX_LEVEL)">🔝 MAX LEVEL (${MAX_LEVEL})</button>
       <button style="${_ab}" onclick="adminSetLevel(+prompt('Set level (1-'+MAX_LEVEL+'):','25'))">🎚️ Set level…</button>
       <button style="${_ab}" onclick="adminUnlockAll()">🔓 Unlock everything</button>
-      <button style="${_ab}" onclick="adminAddMoney()">💰 Add coins / XP…</button></div>
+      <button style="${_ab}" onclick="adminAddMoney()">💰 Add coins / XP…</button>
+      <button style="${_ab}" onclick="adminClose();devToggle()">🎛️ Tuning board</button></div>
       <div style="font-size:11px;color:#889;margin-bottom:6px">Game cheats (this session):</div>
       <div style="display:flex;flex-wrap:wrap;gap:7px">
       <button style="${_ab}" onclick="settings.infiniteStamina=!settings.infiniteStamina;adminTab('me')">Infinite stamina: <b>${settings.infiniteStamina ? 'ON' : 'OFF'}</b></button>
