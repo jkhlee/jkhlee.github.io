@@ -722,6 +722,20 @@ html,body{overscroll-behavior:none;-webkit-touch-callout:none}
       <div class="toggle" id="tog-infiniteStamina" onclick="toggleSetting('infiniteStamina')"></div>
     </div>
 
+    <div class="settings-section" style="margin-top:20px;color:#ff6666">🚫 CHEATS</div>
+    <div style="display:flex;align-items:flex-start;gap:10px;padding:10px 15px;background:#ff444414;border:1px solid #ff444455;border-radius:5px;font-size:11px;color:#ff8888;line-height:1.5;margin-bottom:8px">
+      <span style="font-size:16px">⚠️</span>
+      <span><strong>Cheats count as cheating.</strong> While any cheat is on you earn <strong>0 XP and 0 coins</strong>, make <strong>no quest progress</strong> and unlock <strong>no achievements</strong>. Cheats are switched off in ranked and online matches.</span>
+    </div>
+    <div class="setting-row">
+      <div><div class="setting-label">Paddle Size</div><div class="setting-desc">Making your paddle larger (easier) or smaller (harder). Large and small are cheats — no rewards.</div></div>
+      <div class="score-selector">
+        <div class="ps-opt score-opt" data-ps="small" onclick="selectPaddleSize('small')">SMALL</div>
+        <div class="ps-opt score-opt selected" data-ps="normal" onclick="selectPaddleSize('normal')">NORMAL</div>
+        <div class="ps-opt score-opt" data-ps="large" onclick="selectPaddleSize('large')">LARGE</div>
+      </div>
+    </div>
+
   </div>
   <button class="clear-btn" style="margin-top:10px" onclick="resetSettings()">RESET TO DEFAULT</button>
 </div>
@@ -1603,6 +1617,7 @@ const settings = {
   infiniteStamina: false,   // no stamina drain
   infinitePowerups: false,  // orbs never expire + constant spawning
   customLoadout: false,     // pre-game loadout picker
+  paddleSize: 'normal',     // CHEAT: 'small' | 'normal' | 'large' (your paddle only)
   arena: 'classic'          // 'classic' | 'bumpers' | 'gauntlet'
 };
 
@@ -2094,7 +2109,7 @@ function saveAch(a) {
 }
 
 /* ── Preferences (settings, controls, bot, volumes) saved with the account ── */
-const PREF_SKIP = ['infiniteStamina','infinitePowerups','bigBall']; // cheat-style options reset each visit
+const PREF_SKIP = ['infiniteStamina','infinitePowerups','bigBall','paddleSize']; // cheat-style options reset each visit
 const PREF_LOCAL = 'pongplus_prefs_v1';
 function collectPrefs() {
   const sset = {}; Object.keys(settings).forEach(k => { if (!PREF_SKIP.includes(k)) sset[k] = settings[k]; });
@@ -2460,6 +2475,13 @@ function toggleSetting(key) {
   if (key === 'bigBall') BALL_R = settings.bigBall ? 14 : 8;
   updateExtraOptionsWarning();
 }
+function selectPaddleSize(v) {
+  settings.paddleSize = v;
+  document.querySelectorAll('.ps-opt').forEach(el => el.classList.toggle('selected', el.dataset.ps === v));
+  if (game.p1 && game.p2) { try { recalcPaddleHeight(); } catch(e) {} }
+  updateExtraOptionsWarning();
+  if (v !== 'normal') econToast('⚠️ Cheat on: no XP, coins, quests or achievements', 2600);
+}
 function selectBallSpeed(s) {
   settings.ballSpeed = s;
   document.querySelectorAll('.bs-opt').forEach(el => el.classList.toggle('selected', el.dataset.speed === s));
@@ -2474,7 +2496,7 @@ function resetSettings() {
   if (!confirm('Reset all settings to default?')) return;
   const defaults = { physics:true, shake:true, trail:true, sound:true, particles:true,
     winScore:11, theme:'space', puVariant:'draft', ballSpeed:'normal', orbRate:'normal',
-    draftInterval:25, bigBall:false, infiniteStamina:false, infinitePowerups:false, customLoadout:false, arena:'classic' };
+    draftInterval:25, bigBall:false, infiniteStamina:false, infinitePowerups:false, customLoadout:false, paddleSize:'normal', arena:'classic' };
   Object.assign(settings, defaults);
   BALL_R = 8;
   renderSettingsScreen();
@@ -2574,11 +2596,12 @@ function renderSettingsScreen() {
     const el = document.getElementById('tog-' + k);
     if (el) el.classList.toggle('on', !!settings[k]);
   });
-  document.querySelectorAll('.score-opt:not(.bs-opt):not(.orb-opt):not(.di-opt)').forEach(el => {
+  document.querySelectorAll('.score-opt:not(.bs-opt):not(.orb-opt):not(.di-opt):not(.ps-opt)').forEach(el => {
     el.classList.toggle('selected', parseInt(el.dataset.score) === settings.winScore);
   });
   document.querySelectorAll('.theme-opt').forEach(el => el.classList.toggle('selected', el.dataset.theme === settings.theme));
   document.querySelectorAll('.bs-opt').forEach(el => el.classList.toggle('selected', el.dataset.speed === settings.ballSpeed));
+  document.querySelectorAll('.ps-opt').forEach(el => el.classList.toggle('selected', el.dataset.ps === (settings.paddleSize || 'normal')));
   document.querySelectorAll('.orb-opt').forEach(el => el.classList.toggle('selected', el.dataset.rate === settings.orbRate));
   document.querySelectorAll('.di-opt').forEach(el => el.classList.toggle('selected', parseInt(el.dataset.di) === settings.draftInterval));
   document.querySelectorAll('.arena-opt').forEach(el => el.classList.toggle('selected', el.dataset.arena === (settings.arena || 'classic')));
@@ -3542,6 +3565,7 @@ function recalcPaddleHeight() {
     const gcStacks     = getPlayerDraftStacks(p, 'glasscannon');
     const gcShrink     = gcStacks === 1 ? 0.20 : gcStacks === 2 ? 0.35 : gcStacks === 3 ? 0.45 : 0;
     p.height = PADDLE_H * (1 + bigStacks * 0.25) * (1 - sappStacks * 0.18 * (getPlayerDraftStacks(p, 'ironwall') ? 0.5 : 1)) * (1 - gcShrink);
+    if (p === game.p1) p.height *= settings.paddleSize === 'large' ? 1.5 : settings.paddleSize === 'small' ? 0.6 : 1;   // cheat: your paddle only
     p.height += p.randBigPaddle * PADDLE_H * 0.5;
     p.height = Math.max(24, p.height - p.randShrink * PADDLE_H * 0.3);
   });
@@ -4071,7 +4095,7 @@ function confirmLoadout() {
 
 function hasExtraOptions() {
   return settings.ballSpeed !== 'normal' || settings.orbRate !== 'normal' ||
-         settings.draftInterval !== 25 || settings.bigBall ||
+         settings.draftInterval !== 25 || settings.bigBall || settings.paddleSize !== 'normal' ||
          settings.infiniteStamina || settings.infinitePowerups || settings.customLoadout;
 }
 function updateExtraOptionsWarning() {
@@ -4680,7 +4704,7 @@ function endGame(winner) {
     // Bot speech on player win
     if (game.opponent !== '2p' && game._activeBot) showBotSpeech(game._activeBot.wins[Math.floor(Math.random()*game._activeBot.wins.length)]);
   } else {
-    const n = game.opponent === '2p' ? 'PLAYER 2 WINS' : (tmt.bot ? tmt.bot.name.toUpperCase() + ' WINS' : 'AI WINS');
+    const n = (game.opponent === '2p' || game._rankedBot) ? 'PLAYER 2 WINS' : (tmt.bot ? tmt.bot.name.toUpperCase() + ' WINS' : 'AI WINS');
     winnerEl.innerHTML = `<div style="font-size:28px;letter-spacing:4px">${n}</div>`;
     winnerEl.style.color = '#ff9600';
     winnerEl.style.textShadow = '0 0 40px #ff960099';
@@ -4776,8 +4800,9 @@ function startGame() {
   game._tmtGame = false;
   const p1 = game.p1 = makePlayer(true);
   const p2 = game.p2 = makePlayer(false);
+  if (game._rankedBot) game._activeBot = null;   // ranked bot is anonymous: no name, no lines
   const activeBot = game._activeBot;
-  p2.name = game.opponent === '2p' ? 'PLAYER 2' : (activeBot ? activeBot.name.toUpperCase() : ('AI ' + game.opponent.toUpperCase()));
+  p2.name = (game.opponent === '2p' || game._rankedBot) ? 'PLAYER 2' : (activeBot ? activeBot.name.toUpperCase() : ('AI ' + game.opponent.toUpperCase()));
 
   // Apply custom loadout if enabled
   if (settings.customLoadout) {
@@ -5577,8 +5602,9 @@ function drawHUD(ts) {
 
   // Player labels
   ctx.font = '10px monospace'; ctx.textAlign = 'center';
-  ctx.fillStyle = p1col + '99'; ctx.fillText('PLAYER 1', CX - 100, 72);
-  ctx.fillStyle = p2col + '99'; ctx.fillText(game.opponent === '2p' ? 'PLAYER 2' : 'AI ' + game.opponent.toUpperCase(), CX + 100, 72);
+  const _rkHuman = game._ranked && !game._rankedBot;   // ranked vs a person: show usernames; vs a bot: just PLAYER 2
+  ctx.fillStyle = p1col + '99'; ctx.fillText(_rkHuman ? (game.p1.name || 'PLAYER 1') : 'PLAYER 1', CX - 100, 72);
+  ctx.fillStyle = p2col + '99'; ctx.fillText(game._rankedBot ? 'PLAYER 2' : _rkHuman ? (game.p2.name || 'PLAYER 2') : game.opponent === '2p' ? 'PLAYER 2' : 'AI ' + game.opponent.toUpperCase(), CX + 100, 72);
 
   // Timer (Time Attack)
   if (game.mode === 'timeattack') {
@@ -6458,7 +6484,7 @@ function getBotTaunt(bot, type) {
 }
 
 function showBotSpeech(text) {
-  if (!text) return;
+  if (!text || game._ranked) return;   // ranked: no bot chatter
   let el = document.getElementById('bot-speech-bubble');
   if (!el) {
     el = document.createElement('div');
@@ -7331,7 +7357,7 @@ function onlGuestMsg(m) {
 function onlApplyCfg(cfg) {
   if (!ONL.snap) ONL.snap = { s: Object.assign({}, settings), mode: game.mode, opp: game.opponent, sel: _selectedBot };
   settings.physics = true; settings.winScore = cfg.win; settings.arena = cfg.arena; settings.theme = cfg.theme || settings.theme;
-  settings.ballSpeed = 'normal'; settings.orbRate = 'normal'; settings.draftInterval = 25; settings.bigBall = false;
+  settings.ballSpeed = 'normal'; settings.orbRate = 'normal'; settings.draftInterval = 25; settings.bigBall = false; settings.paddleSize = 'normal';
   settings.infiniteStamina = false; settings.infinitePowerups = false; settings.customLoadout = false;
   BALL_R = 8;
   game.mode = 'classic'; game.opponent = '2p'; game._tmtGame = false; game._dailyChallenge = false;
@@ -7656,25 +7682,26 @@ function rkBotProfile(sk) {
   return { speed:1.0, error:rkLerp(70, 0, sk), charges:true, chargeMistake:rkLerp(0.85, 0, sk), chargeRate:rkLerp(0.012, 0.07, sk),
            updateRate:rkLerp(24, 1.5, sk), dashMargin:rkLerp(3.5, 1.25, sk), personality:'balanced', aimsForEdge: sk > 0.55, campsCenter: sk < 0.3 };
 }
-function rkStartSkill() {
-  const st = loadStats(), ti = RANK_TIERS.indexOf(getRankInfo(st.rankXp || 0).tier);
-  const g = (st.rankedW || 0) + (st.rankedL || 0), wr = g >= 4 ? (st.rankedW || 0) / g : 0.5;
-  return Math.max(0.08, Math.min(0.95, 0.12 + (ti / (RANK_TIERS.length - 1)) * 0.75 + (wr - 0.5) * 0.2));
+// Bot difficulty follows the player's RANK (not their record): Rookie bots are easy–medium, Grandmaster bots are near-impossible.
+function rkBaseSkill() {
+  const ti = RANK_TIERS.indexOf(getRankInfo(loadStats().rankXp || 0).tier);
+  return rkLerp(0.35, 0.97, ti / (RANK_TIERS.length - 1));
 }
-function rkAdapt(side) {   // side 'left' = the bot just scored
+function rkAdapt(side) {   // side 'left' = the bot just scored. Adapts around the rank baseline: easier if you struggle, tougher if you dominate.
   if (!game._rankedBot || game._adaptSkill == null) return;
-  const lead = (game.p1.score || 0) - (game.p2.score || 0);   // + = player ahead
-  game._adaptSkill = Math.max(0.05, Math.min(1, game._adaptSkill + (side === 'left' ? -0.045 : 0.055) + lead * 0.012));
+  const base = game._adaptBase, lead = (game.p1.score || 0) - (game.p2.score || 0);   // + = player ahead
+  const lo = Math.max(0.05, base - 0.2), hi = Math.min(1, base + 0.25);
+  game._adaptSkill = Math.max(lo, Math.min(hi, game._adaptSkill + (side === 'left' ? -0.045 : 0.055) + lead * 0.012));
   game._adaptProf = rkBotProfile(game._adaptSkill);
 }
 function rkBotMatch() {
   onlLeave(true);
-  const sk = rkStartSkill();
+  const sk = rkBaseSkill();
   const id = sk < 0.25 ? 'bob' : sk < 0.5 ? 'greg' : sk < 0.7 ? 'cleo' : sk < 0.85 ? 'zara' : 'rex';
   ONL.role = 'bot';
   onlApplyCfg({ win: 11, arena: 'classic', theme: settings.theme, ranked: true });
   _selectedBot = BOTS.find(b => b.id === id); game.opponent = id; game._rankedBot = true;
-  game._adaptSkill = sk; game._adaptProf = rkBotProfile(sk);
+  game._adaptBase = sk; game._adaptSkill = sk; game._adaptProf = rkBotProfile(sk);
   ONL.active = true; ONL.finished = false;
   startGame();
 }
@@ -7743,6 +7770,8 @@ function t2Steps() {
     { title:'3 · Spin', ball:true, goal:2, unit:'spin hits', pose:'surprised',
       text:() => `Whoa, I'm getting dizzy! <b>Move</b> your paddle (${tt(kb(controls.p1Up)+'/'+kb(controls.p1Down),'keep sliding on the left strip')}) <i>while</i> I hit it and you'll put spin on me — I'll curve! Do it twice.`,
       init:() => { T2.v.spins = 0; }, tick:() => T2.v.spins },
+    { title:'Tip · Too hard or too easy?', info:true, pose:'happy', nextLabel:'GOT IT →',
+      text:() => `If a match ever feels too hard or too easy, open <b>Settings → Cheats → Paddle Size</b> and pick <b>Small</b>, <b>Normal</b> or <b>Large</b>. ⚠️ Large and Small are <b>cheats</b>: you earn <b>0 XP and 0 coins</b>, no quest progress and no achievements while they're on, and they're always off in ranked.` },
     { title:'4 · Charge shot', ball:true, goal:1, unit:'charge shot', pose:'determined',
       text:() => `Time for power! <b>Hold</b> ${tt(kb(controls.p1Charge),'the <b>⚡ button</b> on the right')} — your paddle glows and the stamina bar drains. <b>Release</b> just as I arrive and I'll rocket away!`,
       init:() => { game.p1.stamina = 100; game.p1.chargeCooldown = 0; T2.v.c0 = game._chargeHits || 0; },
@@ -7798,7 +7827,7 @@ function startTutorial(force) {
   T2.on = true; T2.idx = 0; T2.phase = 'train'; T2.v = {};
   T2.steps = t2Steps();
   T2.snap = { settings: Object.assign({}, settings), mode: game.mode, opponent: game.opponent, sel: _selectedBot, ball: DEV_CFG.ballBaseSpeed, loadout: game._loadoutConfirmed };
-  settings.physics = true; settings.arena = 'classic'; settings.customLoadout = false; settings.bigBall = false;
+  settings.physics = true; settings.arena = 'classic'; settings.customLoadout = false; settings.bigBall = false; settings.paddleSize = 'normal';
   settings.ballSpeed = 'normal'; settings.puVariant = 'random'; settings.infiniteStamina = false; settings.infinitePowerups = false;
   DEV_CFG.ballBaseSpeed = 3.8;
   game.mode = 'classic'; game.opponent = 'easy';
