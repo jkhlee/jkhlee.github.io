@@ -997,9 +997,9 @@ html,body{overscroll-behavior:none;-webkit-touch-callout:none}
     <button class="start-btn" id="rk-cancel" style="padding:12px 30px;font-size:13px;display:none;background:#ff44441a;border-color:#ff4444;color:#ff6666;box-shadow:none" onclick="rkCancel()">CANCEL</button>
   </div>
   <div id="rk-status" style="margin-top:10px;font-size:12px;letter-spacing:1px;color:#8ab;min-height:18px;text-align:center"></div>
-  <button class="start-btn" id="rk-bot" style="display:none;padding:9px 26px;font-size:11px;margin-top:6px;background:#ff96001a;border-color:#ff960077;color:#ff9600;box-shadow:none" onclick="rkBotMatch()">NO ONE ONLINE? PLAY A RANKED BOT MATCH (reduced points)</button>
+  <button class="start-btn" id="rk-bot" style="display:none;padding:9px 26px;font-size:11px;margin-top:6px;background:#ff96001a;border-color:#ff960077;color:#ff9600;box-shadow:none" onclick="rkBotMatch()">PLAY A RANKED BOT MATCH NOW</button>
   <div id="rk-ladder" style="margin-top:12px;width:100%"></div>
-  <div style="font-size:10px;color:#555;max-width:620px;text-align:center;margin-top:8px;line-height:1.6">Ranked matches are Classic, first to 11, Extra Functions on. <b style="color:#44ff99">Win +25</b> (up to +35 for a blowout) · <b style="color:#ff6666">Loss −15</b> · Quitting mid-match counts as a loss. Needs an account so your rank is saved.</div>
+  <div style="font-size:10px;color:#555;max-width:620px;text-align:center;margin-top:8px;line-height:1.6">Ranked matches are Classic, first to 11, Extra Functions on. <b style="color:#44ff99">Win about +30</b> · <b style="color:#ff6666">Loss about −25</b> (more for a win and less for a loss against a higher-rated opponent) · No one online? You get a bot that plays at your level and adapts as you play · Quitting mid-match counts as a loss. Needs an account so your rank is saved.</div>
 </div>
 
 <!-- STORY (shell — chapters are added later) -->
@@ -1820,21 +1820,21 @@ function getUnlockedTitles(s, a) {
 ══════════════════════════════════════════════════════════ */
 const RANK_TIERS = [
   { name:'Rookie',      div:null,  min:0,    icon:'🔰',  color:'#8899aa' },
-  { name:'Bronze',      div:'III', min:100,  icon:'🟫',  color:'#cd7f32' },
-  { name:'Bronze',      div:'II',  min:250,  icon:'🟫',  color:'#cd7f32' },
-  { name:'Bronze',      div:'I',   min:400,  icon:'🟫',  color:'#cd7f32' },
-  { name:'Silver',      div:'III', min:600,  icon:'⬜',  color:'#b0b0b0' },
-  { name:'Silver',      div:'II',  min:850,  icon:'⬜',  color:'#b0b0b0' },
-  { name:'Silver',      div:'I',   min:1100, icon:'⬜',  color:'#b0b0b0' },
-  { name:'Gold',        div:'III', min:1400, icon:'🟡',  color:'#ffd700' },
-  { name:'Gold',        div:'II',  min:1750, icon:'🟡',  color:'#ffd700' },
-  { name:'Gold',        div:'I',   min:2100, icon:'🟡',  color:'#ffd700' },
-  { name:'Platinum',    div:'III', min:2500, icon:'🔷',  color:'#44ddff' },
-  { name:'Platinum',    div:'II',  min:3000, icon:'🔷',  color:'#44ddff' },
-  { name:'Platinum',    div:'I',   min:3500, icon:'🔷',  color:'#44ddff' },
-  { name:'Diamond',     div:'III', min:4200, icon:'💎',  color:'#aa88ff' },
-  { name:'Diamond',     div:'II',  min:5000, icon:'💎',  color:'#aa88ff' },
-  { name:'Diamond',     div:'I',   min:5800, icon:'💎',  color:'#aa88ff' },
+  { name:'Bronze',      div:'III', min:150,  icon:'🟫',  color:'#cd7f32' },
+  { name:'Bronze',      div:'II',  min:325,  icon:'🟫',  color:'#cd7f32' },
+  { name:'Bronze',      div:'I',   min:500,  icon:'🟫',  color:'#cd7f32' },
+  { name:'Silver',      div:'III', min:700,  icon:'⬜',  color:'#b0b0b0' },
+  { name:'Silver',      div:'II',  min:925,  icon:'⬜',  color:'#b0b0b0' },
+  { name:'Silver',      div:'I',   min:1175, icon:'⬜',  color:'#b0b0b0' },
+  { name:'Gold',        div:'III', min:1450, icon:'🟡',  color:'#ffd700' },
+  { name:'Gold',        div:'II',  min:1775, icon:'🟡',  color:'#ffd700' },
+  { name:'Gold',        div:'I',   min:2150, icon:'🟡',  color:'#ffd700' },
+  { name:'Platinum',    div:'III', min:2550, icon:'🔷',  color:'#44ddff' },
+  { name:'Platinum',    div:'II',  min:3050, icon:'🔷',  color:'#44ddff' },
+  { name:'Platinum',    div:'I',   min:3600, icon:'🔷',  color:'#44ddff' },
+  { name:'Diamond',     div:'III', min:4300, icon:'💎',  color:'#aa88ff' },
+  { name:'Diamond',     div:'II',  min:5100, icon:'💎',  color:'#aa88ff' },
+  { name:'Diamond',     div:'I',   min:5900, icon:'💎',  color:'#aa88ff' },
   { name:'Master',      div:null,  min:7000, icon:'🔴',  color:'#ff6644' },
   { name:'Grandmaster', div:null,  min:9000, icon:'👑',  color:'#ffe066' },
 ];
@@ -3762,7 +3762,7 @@ function predictBallY(ball) {
 function updateAI(dt) {
   if (game._tutorial) { if (typeof tutDummyAI === 'function') tutDummyAI(dt); return; }
   if (game.opponent === '2p') return;
-  const prof = AI_PROFILES[game.opponent] || AI_PROFILES.medium;
+  const prof = (game._rankedBot && game._adaptProf) || AI_PROFILES[game.opponent] || AI_PROFILES.medium;
   const p2 = game.p2;
   const isGod = game.opponent === 'god' || game.opponent === 'void';
 
@@ -4386,6 +4386,7 @@ function handleScore(side) {
     }
   }
   game.flashAlpha = 0.35;
+  if (game._rankedBot) { try { rkAdapt(side); } catch(e) {} }
 
   // Update stats
   const st = loadStats();
@@ -7277,8 +7278,8 @@ function onlHostMsg(m) {
   if (m.t === 'join') {
     if (ONL.peer && ONL.peer.id !== m.id) { onlSend({ t: 'full', to: m.id }); return; }
     const first = !ONL.peer;
-    ONL.peer = { id: m.id, name: m.name };
-    onlSend({ t: 'welcome', to: m.id, host: onlName(), hid: ONL.myId, cfg: onlCfg() });
+    ONL.peer = { id: m.id, name: m.name }; ONL.oppRk = (typeof m.rk === 'number') ? m.rk : null;
+    onlSend({ t: 'welcome', to: m.id, host: onlName(), hid: ONL.myId, cfg: onlCfg(), rk: loadStats().rankXp || 0 });
     onlUpdateLobbyUI();
     if (first) { onlStatus(`${m.name} joined!`); if (ONL.ranked) setTimeout(onlStartMatch, 700); }
   } else if (m.t === 'ping') {
@@ -7308,7 +7309,7 @@ function onlJoin(code, ranked) {
       const attempt = () => {
         if (ONL.peer) { clearInterval(ONL.joinTimer); return; }
         if (Date.now() - t0 > 9000) { clearInterval(ONL.joinTimer); onlStatus('No lobby found with that passkey.', true); onlLeave(true); return; }
-        onlSend({ t: 'join', id: ONL.myId, name: onlName() });
+        onlSend({ t: 'join', id: ONL.myId, name: onlName(), rk: loadStats().rankXp || 0 });
       };
       attempt(); ONL.joinTimer = setInterval(attempt, 900);
     } else if (st === 'CHANNEL_ERROR' || st === 'TIMED_OUT') onlStatus('Could not reach the online service.', true);
@@ -7317,7 +7318,7 @@ function onlJoin(code, ranked) {
 function onlGuestMsg(m) {
   if (!m || (m.to && m.to !== ONL.myId)) return;
   ONL.lastRx = Date.now();
-  if (m.t === 'welcome') { ONL.peer = { id: m.hid, name: m.host }; clearInterval(ONL.joinTimer); onlStatus(`Connected to ${m.host} — waiting for them to start…`); rkStatus(`Match found vs ${m.host}!`); }
+  if (m.t === 'welcome') { ONL.peer = { id: m.hid, name: m.host }; ONL.oppRk = (typeof m.rk === 'number') ? m.rk : null; clearInterval(ONL.joinTimer); onlStatus(`Connected to ${m.host} — waiting for them to start…`); rkStatus(`Match found vs ${m.host}!`); }
   else if (m.t === 'full') { onlStatus('That lobby is full.', true); onlLeave(true); }
   else if (m.t === 'start') onlGuestStart(m);
   else if (m.t === 's') onlApplyState(m);
@@ -7338,7 +7339,7 @@ function onlApplyCfg(cfg) {
 }
 function onlRestore() {
   if (ONL.snap) { Object.assign(settings, ONL.snap.s); game.mode = ONL.snap.mode; game.opponent = ONL.snap.opp; _selectedBot = ONL.snap.sel; BALL_R = settings.bigBall ? 14 : 8; ONL.snap = null; }
-  game._onlineHost = false; game._onlineGuest = false; game._ranked = false; game._rankedBot = false;
+  game._onlineHost = false; game._onlineGuest = false; game._ranked = false; game._rankedBot = false; game._adaptSkill = null; game._adaptProf = null;
 }
 function onlTimersOff() { if (ONL.worker) { ONL.worker.terminate(); ONL.worker = null; } clearInterval(ONL.stTimer); clearInterval(ONL.hbTimer); clearInterval(ONL.wdTimer); clearInterval(ONL.joinTimer); ONL.stTimer = ONL.hbTimer = ONL.wdTimer = ONL.joinTimer = null; }
 
@@ -7348,7 +7349,7 @@ function onlLeave(keepUI) {
   if (ONL.ch) { const c = ONL.ch; try { if (ONL.peer || ONL.active) c.send({ t: 'leave', id: ONL.myId }); } catch(e) {} setTimeout(() => c.close(), 200); ONL.ch = null; }
   rkStopQueue();
   onlTimersOff();
-  ONL.active = false; ONL.finished = false; ONL.peer = null; ONL.role = null; ONL.matching = false;
+  ONL.active = false; ONL.finished = false; ONL.peer = null; ONL.oppRk = null; ONL.role = null; ONL.matching = false;
   onlRestore();
   if (!keepUI) {
     const cb = document.getElementById('onl-code-box'); if (cb) cb.style.display = 'none';
@@ -7567,9 +7568,16 @@ function rkRender() {
     `<span class="rank-pip" style="display:inline-block;margin:2px;border-color:${t.color}${t.name === info.tier.name ? 'ff' : '33'};color:${t.color};${t.name === info.tier.name ? 'background:' + t.color + '22' : ''}">${rankBadge(t, 16)} ${t.name}</span>`).join('');
   if (!ONL.qch) { document.getElementById('rk-find').style.display = ''; document.getElementById('rk-cancel').style.display = 'none'; document.getElementById('rk-bot').style.display = 'none'; rkStatus(_fbUser ? '' : '🔒 Sign in to an account to play ranked (Accounts button on the menu).'); }
 }
+// Ranked points: win ≈ +30, loss ≈ −25 on average. A higher-rated opponent pays more for a win and takes less for a loss (and vice versa).
+function rkDelta(win, diff, myXp) {
+  const opp = (typeof ONL.oppRk === 'number') ? ONL.oppRk : myXp;       // bots play at your level → factor 1
+  const f = Math.max(0.6, Math.min(1.6, 1 + (opp - myXp) / 2500));
+  if (win) return Math.round((27 + Math.min(6, Math.floor(Math.max(0, diff) / 2))) * f);
+  return -Math.max(10, Math.min(40, Math.round(25 * (2 - f))));
+}
 function rkApplyDelta(win, diff, bot) {
   const st = loadStats();
-  const d = win ? (bot ? 10 : 25 + Math.min(10, Math.max(0, diff - 3))) : (bot ? -6 : -15);
+  const d = rkDelta(win, diff, st.rankXp || 0);
   st.rankXp = Math.max(0, (st.rankXp || 0) + d);
   if (win) st.rankedW = (st.rankedW || 0) + 1; else st.rankedL = (st.rankedL || 0) + 1;
   saveStats(st);
@@ -7583,7 +7591,7 @@ _gameFinishHooks.push((p1Won, st) => {
   if (!game._ranked) return;
   const bot = !!game._rankedBot;
   const diff = Math.abs((game.p1.score || 0) - (game.p2.score || 0));
-  const d = p1Won ? (bot ? 10 : 25 + Math.min(10, Math.max(0, diff - 3))) : (bot ? -6 : -15);
+  const d = rkDelta(p1Won, diff, st.rankXp || 0);
   st.rankXp = Math.max(0, (st.rankXp || 0) + d);
   if (p1Won) st.rankedW = (st.rankedW || 0) + 1; else st.rankedL = (st.rankedL || 0) + 1;
   ONL.lastDelta = d;
@@ -7618,6 +7626,7 @@ function rkQueueLoop() {
     if (idx % 2 === 0 && list[idx + 1]) rkHostMatch(list[idx + 1]);
     const el = Math.floor((now - ONL.qT0) / 1000);
     rkStatus(`Searching for an opponent… ${el}s  ·  ${list.length - 1} other player${list.length === 2 ? '' : 's'} in queue`);
+    if (el >= 8 && list.length === 1) { rkStatus('No players online — matching you with a bot at your skill level…'); ONL.matching = true; setTimeout(() => { if (ONL.role === 'queue') rkBotMatch(); }, 900); return; }
     if (el >= 25) document.getElementById('rk-bot').style.display = '';
   }, 800);
 }
@@ -7641,13 +7650,31 @@ function rkStopQueue() {
   if (ONL.qch) { try { ONL.qch.close(); } catch(e) {} ONL.qch = null; }
 }
 function rkCancel() { onlLeave(true); rkStatus(''); rkRender(); }
+/* Adaptive ranked bot: starts at the player's skill and re-tunes itself after every point */
+function rkLerp(a, b, t) { return a + (b - a) * t; }
+function rkBotProfile(sk) {
+  return { speed:1.0, error:rkLerp(70, 0, sk), charges:true, chargeMistake:rkLerp(0.85, 0, sk), chargeRate:rkLerp(0.012, 0.07, sk),
+           updateRate:rkLerp(24, 1.5, sk), dashMargin:rkLerp(3.5, 1.25, sk), personality:'balanced', aimsForEdge: sk > 0.55, campsCenter: sk < 0.3 };
+}
+function rkStartSkill() {
+  const st = loadStats(), ti = RANK_TIERS.indexOf(getRankInfo(st.rankXp || 0).tier);
+  const g = (st.rankedW || 0) + (st.rankedL || 0), wr = g >= 4 ? (st.rankedW || 0) / g : 0.5;
+  return Math.max(0.08, Math.min(0.95, 0.12 + (ti / (RANK_TIERS.length - 1)) * 0.75 + (wr - 0.5) * 0.2));
+}
+function rkAdapt(side) {   // side 'left' = the bot just scored
+  if (!game._rankedBot || game._adaptSkill == null) return;
+  const lead = (game.p1.score || 0) - (game.p2.score || 0);   // + = player ahead
+  game._adaptSkill = Math.max(0.05, Math.min(1, game._adaptSkill + (side === 'left' ? -0.045 : 0.055) + lead * 0.012));
+  game._adaptProf = rkBotProfile(game._adaptSkill);
+}
 function rkBotMatch() {
   onlLeave(true);
-  const info = getRankInfo(loadStats().rankXp || 0), ti = RANK_TIERS.indexOf(info.tier);
-  const id = ti < 3 ? 'bob' : ti < 6 ? 'greg' : ti < 9 ? 'zara' : ti < 12 ? 'cleo' : ti < 15 ? 'rex' : 'void';
+  const sk = rkStartSkill();
+  const id = sk < 0.25 ? 'bob' : sk < 0.5 ? 'greg' : sk < 0.7 ? 'cleo' : sk < 0.85 ? 'zara' : 'rex';
   ONL.role = 'bot';
   onlApplyCfg({ win: 11, arena: 'classic', theme: settings.theme, ranked: true });
   _selectedBot = BOTS.find(b => b.id === id); game.opponent = id; game._rankedBot = true;
+  game._adaptSkill = sk; game._adaptProf = rkBotProfile(sk);
   ONL.active = true; ONL.finished = false;
   startGame();
 }
