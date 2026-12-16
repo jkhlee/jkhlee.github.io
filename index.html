@@ -8011,6 +8011,15 @@ async function adminRefresh() {
 setInterval(() => { if (_fbUser && !document.hidden) adminRefresh(); }, 45000);
 
 /* ── Always-available admin button (works on every screen, incl. phones with no ` key) ── */
+function placeMobilePause() {
+  const pb = document.getElementById('mc-pause'), cv = document.getElementById('game-canvas');
+  if (!pb || !cv || cv.offsetParent === null) return;
+  const r = cv.getBoundingClientRect();
+  pb.style.right = 'auto'; pb.style.left = Math.round(r.right - 38 - 8) + 'px'; pb.style.top = Math.round(Math.max(r.top, 0) + 8) + 'px';
+}
+window.addEventListener('resize', () => { try { placeMobilePause(); } catch(e) {} });
+window.addEventListener('orientationchange', () => setTimeout(() => { try { placeMobilePause(); } catch(e) {} }, 300));
+setInterval(() => { try { placeMobilePause(); } catch(e) {} }, 700);
 function adminFab() {
   let f = document.getElementById('admin-fab');
   if (!isAdmin()) { if (f) f.style.display = 'none'; return; }
@@ -8024,14 +8033,14 @@ function adminFab() {
   // faint while a match is on screen so it is not in the way
   const inMatch = game.running && document.getElementById('screen-game').classList.contains('active');
   f.style.display = 'flex'; f.style.opacity = (IS_TOUCH && inMatch) ? '.3' : '.75';
-  // Phones: the screen edges/rounded corners hide it, so tuck it just inside the visible play area
-  let L = 8, T = 8;
+  // Phones: during a match park it in the dark margin just LEFT of the playfield (never over gameplay or other buttons)
   if (IS_TOUCH || window.innerWidth <= 700) {
-    const cv = document.getElementById(inMatch ? 'game-canvas' : 'menu-canvas');
-    const r = cv && cv.offsetParent !== null ? cv.getBoundingClientRect() : null;
-    L = Math.max(r ? r.left : 0, 0) + 44; T = Math.max(r ? r.top : 0, 0) + 8;
-  }
-  f.style.left = L + 'px'; f.style.top = T + 'px';
+    const cv = document.getElementById('game-canvas');
+    if (inMatch && cv) {
+      const r = cv.getBoundingClientRect();
+      f.style.width = f.style.height = '28px'; f.style.fontSize = '14px'; f.style.left = Math.max(2, Math.round(r.left - 30)) + 'px'; f.style.top = Math.round(Math.max(r.top, 0) + 2) + 'px';
+    } else { f.style.width = f.style.height = '34px'; f.style.fontSize = '17px'; f.style.left = 'calc(env(safe-area-inset-left,0px) + 8px)'; f.style.top = 'calc(env(safe-area-inset-top,0px) + 8px)'; }
+  } else { f.style.left = '8px'; f.style.top = '8px'; }
 }
 setInterval(() => { try { adminFab(); } catch(e) {} }, 1000);
 
