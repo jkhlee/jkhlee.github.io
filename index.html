@@ -1559,7 +1559,6 @@ const MAX_SPEED = 22, MIN_SPEED = 4;
 const PADDLE_SPEED = 5.5;
 const DEV_CFG = {
   ballBaseSpeed: 5,
-  paddleSpeed:   5.5,
   spinForce:     1.0,
   chargeBoost:   1.5,
   dashMult:      1.5,
@@ -3421,6 +3420,40 @@ function applyAfterburnOnBounce(ball, wallY) {
   spawnParticles(ball.x, wallY, '#ff6600', 5, false);
 }
 
+function collideBallObstacles(ball) {
+  for (const obs of (game.obstacles || [])) {
+    if (obs.type === 'circle') {
+      const dx = ball.x - obs.x, dy = ball.y - obs.y;
+      const dist = Math.sqrt(dx*dx + dy*dy);
+      if (dist < obs.r + BALL_R && dist > 0.001) {
+        const nx = dx/dist, ny = dy/dist;
+        ball.x = obs.x + nx*(obs.r + BALL_R + 1);
+        ball.y = obs.y + ny*(obs.r + BALL_R + 1);
+        const dot = ball.vx*nx + ball.vy*ny;
+        ball.vx -= 2*dot*nx; ball.vy -= 2*dot*ny;
+        clampSpeed(ball);
+        triggerShake(3);
+        if (settings.particles) spawnParticles(ball.x, ball.y, obs.color, 10);
+        audio.bumper();
+      }
+    } else if (obs.type === 'rect') {
+      const left=obs.x, right=obs.x+obs.w, top=obs.y, bottom=obs.y+obs.h;
+      if (ball.x+BALL_R > left && ball.x-BALL_R < right &&
+          ball.y+BALL_R > top && ball.y-BALL_R < bottom) {
+        const fL=ball.x-left, fR=right-ball.x, fT=ball.y-top, fB=bottom-ball.y;
+        const minP = Math.min(fL, fR, fT, fB);
+        if      (minP===fT) { ball.y=top-BALL_R-1;    ball.vy=-Math.abs(ball.vy); }
+        else if (minP===fB) { ball.y=bottom+BALL_R+1; ball.vy=Math.abs(ball.vy); }
+        else if (minP===fL) { ball.x=left-BALL_R-1;   ball.vx=-Math.abs(ball.vx); }
+        else                { ball.x=right+BALL_R+1;  ball.vx=Math.abs(ball.vx); }
+        triggerShake(3);
+        if (settings.particles) spawnParticles(ball.x, ball.y, obs.color, 8);
+        audio.bumper();
+      }
+    }
+  }
+}
+
 function clampSpeed(ball) {
   const s = getSpeed(ball);
   if (s > MAX_SPEED) { ball.vx = ball.vx/s*MAX_SPEED; ball.vy = ball.vy/s*MAX_SPEED; }
@@ -4982,7 +5015,7 @@ function update(dt) {
   // Player input
   const p1 = game.p1, p2 = game.p2;
   const p1Charging = settings.physics && !!game.keys[controls.p1Charge] && p1.stamina > 5 && p1.chargeCooldown <= 0;
-  const p1spd = DEV_CFG.paddleSpeed * (1 + getPlayerDraftStacks(p1,'quickfeet') * 0.18) * (p1.turboTimer > 0 ? 1.5 : 1) * (p1Charging ? 0.8 : 1);
+  const p1spd = PADDLE_SPEED * (1 + getPlayerDraftStacks(p1,'quickfeet') * 0.18) * (p1.turboTimer > 0 ? 1.5 : 1) * (p1Charging ? 0.8 : 1);
   if (p1.frozenFor <= 0) {
     if (game.keys[controls.p1Up]) p1.dy = -p1spd;
     else if (game.keys[controls.p1Down]) p1.dy = p1spd;
@@ -4992,7 +5025,7 @@ function update(dt) {
 
   if (game.opponent === '2p') {
     const p2Charging = settings.physics && !!game.keys[controls.p2Charge] && p2.stamina > 5 && p2.chargeCooldown <= 0;
-    const p2spd = DEV_CFG.paddleSpeed * (1 + getPlayerDraftStacks(p2,'quickfeet') * 0.18) * (p2.turboTimer > 0 ? 1.5 : 1) * (p2Charging ? 0.8 : 1);
+    const p2spd = PADDLE_SPEED * (1 + getPlayerDraftStacks(p2,'quickfeet') * 0.18) * (p2.turboTimer > 0 ? 1.5 : 1) * (p2Charging ? 0.8 : 1);
     if (p2.frozenFor <= 0) {
       if (game.keys[controls.p2Up]) p2.dy = -p2spd;
       else if (game.keys[controls.p2Down]) p2.dy = p2spd;
@@ -5006,7 +5039,7 @@ function update(dt) {
   clampP(p1); clampP(p2);
   // Online host: trust the guest's own (predicted) paddle position, rate-limited so it can't teleport
   if (game._onlineHost && game._p2rep && Date.now() - game._p2rep.t < 300 && p2.frozenFor <= 0) {
-    const d = game._p2rep.y - p2.y, step = Math.max(34, DEV_CFG.paddleSpeed * 5) * dt;
+    const d = game._p2rep.y - p2.y, step = Math.max(34, PADDLE_SPEED * 5) * dt;
     p2.y += Math.max(-step, Math.min(step, d));
     p2.y = Math.max(p2.height/2, Math.min(H - p2.height/2, p2.y));
   }
@@ -5127,8 +5160,16 @@ function update(dt) {
       }
     }
 
-    ball.x += ball.vx * dt * slowMult;
-    ball.y += ball.vy * dt * slowMult;
+    // Move in small sub-steps so a fast ball can never skip over a bumper or a sliding blocker
+    {
+      const _mv = Math.max(Math.abs(ball.vx), Math.abs(ball.vy)) * dt * slowMult;
+      const _n = Math.min(24, Math.max(1, Math.ceil(_mv / (BALL_R * 0.6))));
+      for (let _i = 0; _i < _n; _i++) {
+        ball.x += ball.vx * dt * slowMult / _n;
+        ball.y += ball.vy * dt * slowMult / _n;
+        if (game.obstacles && game.obstacles.length) collideBallObstacles(ball);
+      }
+    }
 
     // Wall bounces
     if (ball.y - BALL_R < 0) {
@@ -5149,38 +5190,7 @@ function update(dt) {
     collideBallPaddle(ball, p1, 20, true);
     collideBallPaddle(ball, p2, W - 20 - PADDLE_W, false);
 
-    // Obstacle collisions
-    for (const obs of (game.obstacles || [])) {
-      if (obs.type === 'circle') {
-        const dx = ball.x - obs.x, dy = ball.y - obs.y;
-        const dist = Math.sqrt(dx*dx + dy*dy);
-        if (dist < obs.r + BALL_R && dist > 0.001) {
-          const nx = dx/dist, ny = dy/dist;
-          ball.x = obs.x + nx*(obs.r + BALL_R + 1);
-          ball.y = obs.y + ny*(obs.r + BALL_R + 1);
-          const dot = ball.vx*nx + ball.vy*ny;
-          ball.vx -= 2*dot*nx; ball.vy -= 2*dot*ny;
-          clampSpeed(ball);
-          triggerShake(3);
-          if (settings.particles) spawnParticles(ball.x, ball.y, obs.color, 10);
-          audio.bumper();
-        }
-      } else if (obs.type === 'rect') {
-        const left=obs.x, right=obs.x+obs.w, top=obs.y, bottom=obs.y+obs.h;
-        if (ball.x+BALL_R > left && ball.x-BALL_R < right &&
-            ball.y+BALL_R > top && ball.y-BALL_R < bottom) {
-          const fL=ball.x-left, fR=right-ball.x, fT=ball.y-top, fB=bottom-ball.y;
-          const minP = Math.min(fL, fR, fT, fB);
-          if      (minP===fT) { ball.y=top-BALL_R-1;    ball.vy=-Math.abs(ball.vy); }
-          else if (minP===fB) { ball.y=bottom+BALL_R+1; ball.vy=Math.abs(ball.vy); }
-          else if (minP===fL) { ball.x=left-BALL_R-1;   ball.vx=-Math.abs(ball.vx); }
-          else                { ball.x=right+BALL_R+1;  ball.vx=Math.abs(ball.vx); }
-          triggerShake(3);
-          if (settings.particles) spawnParticles(ball.x, ball.y, obs.color, 8);
-          audio.bumper();
-        }
-      }
-    }
+    // (obstacle collisions are resolved per sub-step above)
 
     if (ball.x + BALL_R < 0) {
       if (ball._isRicochet) { game.balls.splice(bi,1); continue; }
@@ -6637,13 +6647,11 @@ checkAutoTutorial();
 ════════════════════════════════════════════════════════════ */
 function devSync() {
   DEV_CFG.ballBaseSpeed = +document.getElementById('dv-bs').value;
-  DEV_CFG.paddleSpeed   = +document.getElementById('dv-ps').value;
   DEV_CFG.spinForce     = +document.getElementById('dv-sf').value;
   DEV_CFG.chargeBoost   = +document.getElementById('dv-cb').value;
   DEV_CFG.dashMult      = +document.getElementById('dv-dd').value;
   DEV_CFG.hitstopMs     = +document.getElementById('dv-hs').value;
   document.getElementById('dv-bs-v').textContent = DEV_CFG.ballBaseSpeed.toFixed(1);
-  document.getElementById('dv-ps-v').textContent = DEV_CFG.paddleSpeed.toFixed(1);
   document.getElementById('dv-sf-v').textContent = DEV_CFG.spinForce.toFixed(1);
   document.getElementById('dv-cb-v').textContent = DEV_CFG.chargeBoost.toFixed(1);
   document.getElementById('dv-dd-v').textContent = DEV_CFG.dashMult.toFixed(1);
@@ -7385,7 +7393,7 @@ function onlNetHud() {
 function onlPack(p) { return [+p.y.toFixed(1), +p.height.toFixed(1), p.score, Math.round(p.stamina), +p.chargeLevel.toFixed(2), p.charging ? 1 : 0, p.chargeCooldown > 0 ? 1 : 0, p.frozenFor > 0 ? 1 : 0, +(p.squish || 0).toFixed(2)]; }
 function onlHostBroadcast() {
   if (!game._onlineHost || !game.balls) return;
-  onlSend({ t: 's', n: ++ONL.seq, z: game._rz || 0, v: +(DEV_CFG.paddleSpeed * (1 + getPlayerDraftStacks(game.p2, 'quickfeet') * 0.18) * (game.p2.turboTimer > 0 ? 1.5 : 1)).toFixed(2), a: onlPack(game.p1), b: onlPack(game.p2),
+  onlSend({ t: 's', n: ++ONL.seq, z: game._rz || 0, v: +(PADDLE_SPEED * (1 + getPlayerDraftStacks(game.p2, 'quickfeet') * 0.18) * (game.p2.turboTimer > 0 ? 1.5 : 1)).toFixed(2), a: onlPack(game.p1), b: onlPack(game.p2),
     k: game.balls.filter(b => !b._isRicochet).map(b => [+b.x.toFixed(1), +b.y.toFixed(1), +b.vx.toFixed(2), +b.vy.toFixed(2), +b.spin.toFixed(2), b.ghostTimer > 0 ? 1 : 0]),
     o: (game.obstacles || []).map(o => [Math.round(o.x), Math.round(o.y)]), r: game.rallyCount || 0, run: game.running ? 1 : 0 });
 }
@@ -7450,7 +7458,7 @@ function onlGuestUpdate(dt) {
     const me = game.p2, up = !!game.keys[controls.p1Up], dn = !!game.keys[controls.p1Down];
     if (me.frozenFor <= 0 && up !== dn) {
       const ch = settings.physics && !!game.keys[controls.p1Charge] && me.stamina > 5 && !me.chargeCooldown;
-      const v = (ONL.mySpd || DEV_CFG.paddleSpeed) * (ch ? 0.8 : 1);
+      const v = (ONL.mySpd || PADDLE_SPEED) * (ch ? 0.8 : 1);
       me.y += (up ? -v : v) * dt; me._idle = 0;
     } else {
       me._idle = (me._idle || 0) + dt / 60;
@@ -7942,7 +7950,6 @@ function tut2Exit(markDone) {
 <div id="dev-overlay">
   <div class="dev-title">🔧 DEV TUNING <span>~ to toggle</span></div>
   <div class="dev-row"><label>Ball Base Speed <span id="dv-bs-v">5.0</span></label><input type="range" id="dv-bs" min="1" max="12" step="0.5" value="5" oninput="devSync()"></div>
-  <div class="dev-row"><label>Paddle Speed <span id="dv-ps-v">5.5</span></label><input type="range" id="dv-ps" min="2" max="16" step="0.5" value="5.5" oninput="devSync()"></div>
   <div class="dev-row"><label>Spin Curve Force <span id="dv-sf-v">1.0</span></label><input type="range" id="dv-sf" min="0" max="3" step="0.1" value="1" oninput="devSync()"></div>
   <div class="dev-row"><label>Charge Boost <span id="dv-cb-v">1.5</span></label><input type="range" id="dv-cb" min="0.5" max="4" step="0.1" value="1.5" oninput="devSync()"></div>
   <div class="dev-row"><label>Dash Distance ×H <span id="dv-dd-v">1.5</span></label><input type="range" id="dv-dd" min="0.5" max="3" step="0.1" value="1.5" oninput="devSync()"></div>
