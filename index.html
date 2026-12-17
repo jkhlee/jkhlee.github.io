@@ -676,10 +676,14 @@ html,body{overscroll-behavior:none;-webkit-touch-callout:none}
       <button class="ctrl-remap-btn" id="ctrl-p2Charge" onclick="startRemap('p2Charge')"></button>
     </div>
 
-    <div class="settings-section" style="margin-top:20px">⚡ EXTRA OPTIONS</div>
+    <div class="settings-section" style="margin-top:20px;color:#ff6666">🚫 CHEATS</div>
+    <div style="display:flex;align-items:flex-start;gap:10px;padding:10px 15px;background:#ff444414;border:1px solid #ff444455;border-radius:5px;font-size:11px;color:#ff8888;line-height:1.5;margin-bottom:8px">
+      <span style="font-size:16px">⚠️</span>
+      <span><strong>Everything in this section is a cheat.</strong> While any cheat is on you earn <strong>0 XP and 0 coins</strong>, make <strong>no quest progress</strong> and unlock <strong>no achievements</strong>. Cheats are switched off in ranked and online matches. (The only exception is the <strong>Small</strong> paddle, which is a bonus challenge against bots.)</span>
+    </div>
     <div id="extra-opts-warning" style="display:none;align-items:center;gap:10px;padding:10px 15px;background:#ff880012;border:1px solid #ff880044;border-radius:5px;font-size:11px;color:#ff9944;letter-spacing:.5px">
       <span style="font-size:16px">⚠️</span>
-      <span>Achievements are <strong>disabled</strong> while any Extra Option is active. These are for fun — not fair play.</span>
+      <span>A cheat is <strong>active</strong> — no XP, coins, quests or achievements until you turn it off.</span>
     </div>
     <div class="setting-row">
       <div><div class="setting-label">Ball Speed</div><div class="setting-desc">Starting speed of the ball each point</div></div>
@@ -722,11 +726,6 @@ html,body{overscroll-behavior:none;-webkit-touch-callout:none}
       <div class="toggle" id="tog-infiniteStamina" onclick="toggleSetting('infiniteStamina')"></div>
     </div>
 
-    <div class="settings-section" style="margin-top:20px;color:#ff6666">🚫 CHEATS</div>
-    <div style="display:flex;align-items:flex-start;gap:10px;padding:10px 15px;background:#ff444414;border:1px solid #ff444455;border-radius:5px;font-size:11px;color:#ff8888;line-height:1.5;margin-bottom:8px">
-      <span style="font-size:16px">⚠️</span>
-      <span><strong>Cheats count as cheating.</strong> While any cheat is on (including a <strong>Large</strong> paddle) you earn <strong>0 XP and 0 coins</strong>, make <strong>no quest progress</strong> and unlock <strong>no achievements</strong>. Cheats are switched off in ranked and online matches.</span>
-    </div>
     <div class="setting-row">
       <div><div class="setting-label">Paddle Size</div><div class="setting-desc">LARGE is a cheat (no rewards). SMALL is a harder challenge: +20% coins &amp; XP, bots only (not 2-player, online or ranked).</div></div>
       <div class="score-selector">
@@ -3465,6 +3464,7 @@ function collideBallObstacles(ball) {
         triggerShake(3);
         if (settings.particles) spawnParticles(ball.x, ball.y, obs.color, 10);
         audio.bumper();
+        if (game._puzzle && game._puzzle.def.noTouch) puzzleFail('You clipped an obstacle — the path is tighter than that.');
       }
     } else if (obs.type === 'rect') {
       const left=obs.x, right=obs.x+obs.w, top=obs.y, bottom=obs.y+obs.h;
@@ -3479,6 +3479,7 @@ function collideBallObstacles(ball) {
         triggerShake(3);
         if (settings.particles) spawnParticles(ball.x, ball.y, obs.color, 8);
         audio.bumper();
+        if (game._puzzle && game._puzzle.def.noTouch) puzzleFail('You clipped a wall — the path is tighter than that.');
       }
     }
   }
@@ -4736,7 +4737,7 @@ function endGame(winner) {
       // Build a quick display of how many titles are now unlocked
       xpEl.innerHTML = `<div class="xp-gain-badge">+${xpGained} XP  ·  <span style="color:#ffe066">🪙 +${coinsGained} coins</span>${game._lenFactor && game._lenFactor !== 1 ? `  ·  <span style="color:#88aaff">match length ×${game._lenFactor.toFixed(2)}</span>` : ''}</div>` + ((game._lvlUps && game._lvlUps.length) ? `<div class="xp-gain-badge" style="color:#44ff99;margin-top:4px">⬆️ LEVEL ${game._lvlUps[game._lvlUps.length-1].level}! ${game._lvlUps.map(u => u.text).join(' · ')}</div>` : '');
     } else {
-      xpEl.innerHTML = `<div class="xp-gain-badge" style="color:#555">No XP earned (Extra Options active)</div>`;
+      xpEl.innerHTML = `<div class="xp-gain-badge" style="color:#555">No XP earned (a cheat is active)</div>`;
     }
   }
 
@@ -4865,7 +4866,7 @@ function startGame() {
   game.keys = {};
   render(performance.now()); // clear canvas immediately before draft/countdown
 
-  if (game.mode === 'powerup' && settings.puVariant === 'draft') {
+  if (game.mode === 'powerup' && settings.puVariant === 'draft' && !game._puzzle) {
     // Instant draft at game start before countdown
     showDraftOverlay();
   } else {
@@ -5591,7 +5592,7 @@ function drawHUD(ts) {
   if (hasExtraOptions()) {
     ctx.font = '8px monospace'; ctx.textAlign = 'center';
     ctx.fillStyle = '#ff880055';
-    ctx.fillText('⚡ EXTRAS ON — ACHIEVEMENTS DISABLED', CX, H - 10);
+    ctx.fillText('🚫 CHEATS ON — NO REWARDS', CX, H - 10);
   }
 
   // P1 score
@@ -6659,26 +6660,38 @@ function startDailyChallenge() {
    DAILY PUZZLE — one hand-built scenario per day (like chess puzzles).
    Each trains one skill. Solve it for coins, XP and a streak; retry as often as you like.
 ════════════════════════════════════════════════════════════ */
+// Hard on purpose: each one needs a different skill (or a combination of everything you have).
+const _post = (x, y, r, col) => ({ type:'circle', x, y, r: r || 14, angle:0, color: col || '#ffcc33' });
 const PUZZLES = [
-  { id:'reach', icon:'⚡', name:'Long Reach', goal:'return', p1y:470, p2y:CY, p2mode:'static', stamina:100,
-    ball:{ x:650, y:330, vx:-16, vy:-4.7 },
-    obj:'Return the ball.', intro:'A fast ball is heading for the top corner and you are stuck at the bottom.',
-    hint:'You cannot walk that far in time. Double-tap UP (or tap the top of the left strip) to DASH, then keep moving up.' },
-  { id:'bank', icon:'📐', name:'Bank Shot', goal:'return', p1y:100, p2y:CY, p2mode:'static', stamina:100,
-    ball:{ x:700, y:160, vx:-10, vy:-8 },
-    obj:'Return the ball.', intro:'The ball is flying UP — but it will bounce off the wall.',
-    hint:'Trace the bounce: it hits the top wall and comes back down low. Move DOWN to meet it, not up.' },
-  { id:'angle', icon:'🎯', name:'Open Net', goal:'score', p1y:CY, p2y:CY, p2h:170, p2mode:'static', stamina:100,
+  { id:'marathon', icon:'🏃', name:'Marathon', goal:'return', p1y:539, p2y:CY, p2mode:'static', stamina:30, cards:['turbo'],
+    ball:{ x:700, y:300, vx:-12, vy:-5.27 },
+    obj:'Return the ball.', intro:'The ball is rocketing into the top corner. Walking, dashing or Turbo on their own will not get you there.',
+    hint:'Use EVERYTHING at once: press D (or tap 🚀) the instant it starts, hold UP, and double-tap UP to dash while Turbo is running.' },
+  { id:'bank', icon:'📐', name:'Double Cross', goal:'return', p1y:55, p2y:CY, p2mode:'static', stamina:30, cards:['turbo'],
+    ball:{ x:760, y:300, vx:-14, vy:-17 },
+    obj:'Return the ball.', intro:'The ball flies UP, rebounds off the wall and comes down low — far from where you start.',
+    hint:'Move DOWN, not up. You are too slow on foot: Turbo (D / 🚀) plus a dash (double-tap DOWN) plus running is the only way to arrive in time.' },
+  { id:'needle', icon:'🧵', name:'Eye of the Needle', goal:'score', p1y:CY, p2y:540, p2h:20, p2mode:'static', stamina:100, noTouch:true,
+    obs:() => [_post(200, 136, 14), _post(200, 236, 14)],
     ball:{ x:CX, y:CY, vx:-6, vy:0 },
-    obj:'Score past the goalie.', intro:'The goalie is parked dead centre — a straight return is blocked.',
-    hint:'Where the ball lands on your paddle sets its angle. Meet it with the EDGE of your paddle, not the middle.' },
-  { id:'charge', icon:'💥', name:'Power Up', goal:'charge', p1y:CY, p2y:CY, p2mode:'static', stamina:100,
-    ball:{ x:650, y:CY, vx:-6, vy:0 },
-    obj:'Return the ball with a CHARGE shot.', intro:'Time to hit one with real power.',
-    hint:'Hold CHARGE (Shift, or the ⚡ button) so your paddle glows, then RELEASE just as the ball arrives.' },
-  { id:'rally', icon:'🏓', name:'Keep It Alive', goal:'rally', n:5, p1y:CY, p2y:CY, p2mode:'track', stamina:100,
+    obj:'Score — without touching either post.', intro:'The gap is barely wider than the ball.',
+    hint:'The ball leaves at an angle set by where it lands on your paddle. Tiny taps on UP/DOWN fix your position: aim to meet it a little ABOVE the middle of your paddle so it climbs through the gap.' },
+  { id:'slalom', icon:'🎿', name:'Slalom', goal:'score', p1y:CY, p2y:540, p2h:20, p2mode:'static', stamina:100, noTouch:true,
+    obs:() => [_post(200, 156, 14), _post(200, 260, 14), _post(300, 97, 14, '#ff8844'), _post(300, 215, 14, '#ff8844')],
+    ball:{ x:CX, y:CY, vx:-6, vy:0 },
+    obj:'Thread BOTH gates, then score.', intro:'Two gates in a row. Miss the line by a hair and you clip a post.',
+    hint:'The line is perfectly straight, so one precise paddle position threads both gates. Make small adjustments while the ball is still on its way.' },
+  { id:'charge', icon:'💥', name:'Power Play', goal:'charge', p1y:CY, p2y:CY, p2mode:'static', stamina:100,
+    ball:{ x:650, y:150, vx:-11, vy:3 },
+    obj:'Return the ball with a CHARGE shot.', intro:'It is fast and moving — you must track it AND time the release.',
+    hint:'Hold CHARGE (Shift / ⚡) while you line up, then let go just as the ball reaches you.' },
+  { id:'double', icon:'⚔️', name:'Double Trouble', goal:'return', n:2, p1y:CY, p2y:CY, p2mode:'static', stamina:30, cards:['turbo'],
+    balls:[ { x:700, y:250, vx:-14.84, vy:-3.56 }, { x:860, y:300, vx:-11.04, vy:2.67 } ],
+    obj:'Return BOTH balls.', intro:'One high, one low, arriving seconds apart.',
+    hint:'Take the high ball first, then you have only a moment to cross the whole court: have Turbo already running and use your dash for the gap.' },
+  { id:'rally', icon:'🏓', name:'Iron Rally', goal:'rally', n:5, time:40, p1y:CY, p2y:CY, p2mode:'track', stamina:100,
     ball:{ x:640, y:CY - 80, vx:-9, vy:3.5 },
-    obj:'Return the ball 5 times in a row.', intro:'The trainer is quick. Stay calm and stay centred.',
+    obj:'Return the ball 5 times in a row.', intro:'The trainer never gets tired.',
     hint:'Do not chase every ball — drift back to the middle after each hit so you can reach either corner.' },
 ];
 
@@ -6735,13 +6748,21 @@ function puzzleSetup() {
   P.attempts++; P.done = false; P.hits = 0; P.t = 0; P.chargeBase = game._chargeHits || 0;
   if (!P.practice) { const s = loadStats(); s.puzzle = { day: puzzleSeed(), solved: false, attempts: P.attempts }; saveStats(s); }
   game.p1.y = d.p1y; game.p2.y = d.p2y; game.p1.stamina = d.stamina; game.p2.name = 'PUZZLE'; if (d.p2h) game.p2.height = d.p2h;
+  game.obstacles = d.obs ? d.obs() : [];
+  if (d.cards && d.cards.length) {   // lend the player power cards for this puzzle
+    d.cards.forEach(id => { if (!game.p1.draftPowerups.find(c => c.id === id)) game.p1.draftPowerups.push({ id, stacks: 1 }); });
+    game.mode = 'powerup'; settings.puVariant = 'draft'; game.draftTimer = 1e9; game.draftPending = false;
+  }
   puzzleServe();
   puzzleHud();
 }
 function puzzleServe() {
-  const d = game._puzzle.def, b = makeBall(1);
-  b.x = d.ball.x; b.y = d.ball.y; b.vx = d.ball.vx; b.vy = d.ball.vy; b.spin = 0; b.speed = Math.hypot(b.vx, b.vy);
-  game.balls = [b];
+  const d = game._puzzle.def;
+  game.balls = (d.balls || [d.ball]).map(o => {
+    const b = makeBall(1);
+    b.x = o.x; b.y = o.y; b.vx = o.vx; b.vy = o.vy; b.spin = 0; b.speed = Math.hypot(b.vx, b.vy);
+    return b;
+  });
 }
 function puzzleHud() {
   const P = game._puzzle, d = P.def;
@@ -6761,24 +6782,25 @@ function puzzleAI(dt) {
 function puzzleTick(dt) {
   const P = game._puzzle; if (!P || P.done) return;
   P.t += dt / 60;
-  if (P.t > 14) puzzleFail('Time ran out.');
+  if (P.t > (P.def.time || 14)) puzzleFail('Time ran out.');
 }
 function puzzleOnHit(player) {
   const P = game._puzzle; if (!P || P.done) return;
   const g = P.def.goal;
   if (player === game.p2) { if (g === 'score') puzzleFail('The goalie blocked it.'); return; }
   P.hits++;
-  if (g === 'return') puzzleSolve();
+  if (g === 'return') { if (P.hits >= (P.def.n || 1)) puzzleSolve(); }
   else if (g === 'charge') { if ((game._chargeHits || 0) > P.chargeBase) puzzleSolve(); else puzzleFail('That was not a charge shot — hold CHARGE, then release as the ball arrives.'); }
   else if (g === 'rally' && P.hits >= P.def.n) puzzleSolve();
 }
 function puzzleOnGoal(side) {
   const P = game._puzzle; if (!P || P.done) return;
   if (side === 'left') { puzzleFail('The ball got past you.'); return; }
-  // ball left on the right side
+  // a ball left on the right side
+  game.balls = game.balls.filter(b => b.x - BALL_R <= W);
   if (P.def.goal === 'score') puzzleSolve();
   else if (P.def.goal === 'rally') puzzleServe();       // trainer missed — serve again
-  else if (P.hits < 1) puzzleFail('The ball got away.');
+  else if (P.hits < (P.def.n || 1) && !game.balls.length) puzzleFail('The ball got away.');
 }
 function puzzleFail(why) {
   const P = game._puzzle; if (!P || P.done) return; P.done = true;
@@ -7981,7 +8003,7 @@ const TOUR = [
   { sel:'#menu-level', screen:'menu', title:'LEVELS', text:'Every game earns XP. Level up to unlock cards, skins, trails and maps for free — beating harder bots earns more! (Press NEXT.)', info:true },
   { sel:'.menu-mini[onclick*="quests"]', screen:'menu', title:'QUESTS', text:'Daily and weekly quests pay coins. Click <b>QUESTS</b>.', click:true },
   { sel:'#screen-quests .back-btn', screen:'quests', title:'Quests', text:'New quests arrive every day and every Monday. Click <b>BACK</b>.', click:true },
-  { sel:'.menu-mini[onclick*="settings"]', screen:'menu', title:'SETTINGS', text:'Change theme, map, controls and Extra Options. Click <b>SETTINGS</b>.', click:true },
+  { sel:'.menu-mini[onclick*="settings"]', screen:'menu', title:'SETTINGS', text:'Change theme, map, controls and cheats. Click <b>SETTINGS</b>.', click:true },
   { sel:'#screen-settings .back-btn', screen:'settings', title:'Back', text:'Click <b>BACK</b> to finish the tour.', click:true },
 ];
 
