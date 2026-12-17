@@ -365,7 +365,7 @@ body{background:radial-gradient(ellipse at center,#12122a 0%,#05050f 70%);color:
 .mc-btn svg{pointer-events:none}
 #mc-dash{border:2.5px solid #44ddff77;background:#44ddff14;color:#44ddff}
 #mc-dash.pressed{background:#44ddff44;box-shadow:0 0 14px #44ddff88}
-#mc-edit-bar{position:fixed;top:calc(6px + env(safe-area-inset-top,0px));left:50%;transform:translateX(-50%);z-index:100002;display:none;align-items:center;gap:10px;padding:6px 10px;background:#08081ae6;border:1px solid #ffffff30;border-radius:10px;font-size:11px;color:#ccd;letter-spacing:.5px;white-space:nowrap}
+#mc-edit-bar{pointer-events:auto;touch-action:manipulation;position:fixed;top:calc(6px + env(safe-area-inset-top,0px));left:50%;transform:translateX(-50%);z-index:100002;display:none;align-items:center;gap:10px;padding:6px 10px;background:#08081ae6;border:1px solid #ffffff30;border-radius:10px;font-size:11px;color:#ccd;letter-spacing:.5px;white-space:nowrap}
 #mc-edit-bar button{font:inherit;font-weight:800;letter-spacing:1px;padding:6px 12px;border-radius:6px;border:1px solid #00ffff88;background:#00ffff18;color:#0ff;cursor:pointer}
 #mc-edit-bar button.sec{border-color:#ffffff40;background:#ffffff0c;color:#ccd}
 body.mc-editing #mc-edit-bar{display:flex}
