@@ -4843,6 +4843,7 @@ function reiInit() {
 // Laser bolts spray out of its mouth in whatever direction the face points, bounce off walls and the owner's paddle,
 // can knock the ball around, and freeze the enemy paddle for 0.5s.
 const REI_MIN_SPEED = 8.5, REI_MAX_SPEED = 12;
+const REI_LEN = 18, REI_HALFW = 3.6;   // laser length (1.5x of 12) and half-width (1.2x of 3)
 function reiOnHit(ball, player) {
   if (!game._reiOn || ball._isRicochet) return;
   ball._rei = true;
@@ -4874,7 +4875,7 @@ function reiTick(dt) {
   // ── spray from the mouth ──
   g._reiT -= dt / 60;
   if (ball && g._reiT <= 0 && bolts.length < 70 && (Math.abs(ball.vx) > 0.5)) {
-    g._reiT = 0.085;
+    g._reiT = 1 / 6;   // 6 lasers a second
     const ang = (ball._rot || 0) + Math.PI / 2 + (Math.random() - 0.5) * 0.5;   // out of the mouth, wherever it is pointing
     const sp = 6.5 + Math.random() * 2.5, mr = BALL_R + 5;
     bolts.push({ x: ball.x + Math.cos(ang) * mr * 0.6, y: ball.y + Math.sin(ang) * mr * 0.6, vx: Math.cos(ang) * sp, vy: Math.sin(ang) * sp, age: 0, life: 4.5 });
@@ -4888,17 +4889,18 @@ function reiTick(dt) {
     if (k.x < 0) { k.x = 0; k.vx = Math.abs(k.vx); } else if (k.x > W) { k.x = W; k.vx = -Math.abs(k.vx); }
     // owner's paddle (left): bounces the bolt back
     const p1x = 20 + PADDLE_W;
-    if (k.vx < 0 && k.x <= p1x && k.x >= 12 && Math.abs(k.y - p1.y) < p1.height / 2 + 3) { k.x = p1x + 1; k.vx = Math.abs(k.vx); }
+    const km = Math.hypot(k.vx, k.vy) || 1, kux = k.vx / km, kuy = k.vy / km;
+    const pts = [0, 0.5, 1].map(f => [k.x - kux * REI_LEN * f, k.y - kuy * REI_LEN * f]);   // head, middle, tail
+    if (k.vx < 0 && pts.some(q => q[0] <= p1x && q[0] >= 12 && Math.abs(q[1] - p1.y) < p1.height / 2 + REI_HALFW)) { k.x = Math.max(k.x, p1x + 1); k.vx = Math.abs(k.vx); }
     // enemy paddle (right): freezes it for 0.5s, then it has a brief grace period
     const p2x = W - 20 - PADDLE_W;
-    if (k.vx > 0 && k.x >= p2x && k.x <= W - 12 && Math.abs(k.y - p2.y) < p2.height / 2 + 3) {
+    if (k.vx > 0 && pts.some(q => q[0] >= p2x && q[0] <= W - 12 && Math.abs(q[1] - p2.y) < p2.height / 2 + REI_HALFW)) {
       if (p2.frozenFor <= 0 && !(p2._reiGrace > 0)) { p2.frozenFor = 0.5; p2._reiGrace = 1.1; spawnParticles(k.x, k.y, '#ff4466', 12, true); g.shake = { x:0, y:0, dur:6, strength:4 }; }
       bolts.splice(i, 1); continue;
     }
     // bolts knock the Rei ball around
     if (ball && k.age > 0.18) {
-      const dx = ball.x - k.x, dy = ball.y - k.y;
-      if (dx * dx + dy * dy < (BALL_R + 7) * (BALL_R + 7)) {
+      if (pts.some(q => { const dx = ball.x - q[0], dy = ball.y - q[1]; return dx * dx + dy * dy < (BALL_R + 7 + REI_HALFW - 3) * (BALL_R + 7 + REI_HALFW - 3); })) {
         ball.vx += k.vx * 0.5; ball.vy += k.vy * 0.5; reiClampSpeed(ball);
         ball._spinV = (ball._spinV || 0.45) * (Math.random() < 0.3 ? -1 : 1);
         spawnParticles(k.x, k.y, '#ffd0e0', 5);
@@ -4919,10 +4921,10 @@ function reiDrawRays() {
   bolts.forEach(k => {
     const m = Math.hypot(k.vx, k.vy) || 1, ux = k.vx / m, uy = k.vy / m;
     ctx.globalAlpha = Math.min(1, (k.life - k.age) * 2);
-    ctx.shadowBlur = 14; ctx.shadowColor = '#ff2a55'; ctx.strokeStyle = '#ff3b6b'; ctx.lineWidth = 4;
-    ctx.beginPath(); ctx.moveTo(k.x - ux * 12, k.y - uy * 12); ctx.lineTo(k.x, k.y); ctx.stroke();
-    ctx.shadowBlur = 0; ctx.strokeStyle = '#fff'; ctx.lineWidth = 1.5;
-    ctx.beginPath(); ctx.moveTo(k.x - ux * 8, k.y - uy * 8); ctx.lineTo(k.x, k.y); ctx.stroke();
+    ctx.shadowBlur = 14; ctx.shadowColor = '#ff2a55'; ctx.strokeStyle = '#ff3b6b'; ctx.lineWidth = 4.8;
+    ctx.beginPath(); ctx.moveTo(k.x - ux * REI_LEN, k.y - uy * REI_LEN); ctx.lineTo(k.x, k.y); ctx.stroke();
+    ctx.shadowBlur = 0; ctx.strokeStyle = '#fff'; ctx.lineWidth = 1.8;
+    ctx.beginPath(); ctx.moveTo(k.x - ux * REI_LEN * 0.67, k.y - uy * REI_LEN * 0.67); ctx.lineTo(k.x, k.y); ctx.stroke();
   });
   ctx.restore();
   const ball = g.balls.find(b => b._rei);
