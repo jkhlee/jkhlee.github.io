@@ -997,6 +997,7 @@ html,body{overscroll-behavior:none;-webkit-touch-callout:none}
     <div class="econ-tab on" data-tab="cards" onclick="shopTab('cards')">CARDS</div>
     <div class="econ-tab" data-tab="skins" onclick="shopTab('skins')">SKINS</div>
     <div class="econ-tab" data-tab="trails" onclick="shopTab('trails')">TRAILS</div>
+    <div class="econ-tab" data-tab="balls" onclick="shopTab('balls')">BALLS</div>
     <div class="econ-tab" data-tab="maps" onclick="shopTab('maps')">MAPS</div>
   </div>
   <div class="econ-body" id="shop-body"></div>
@@ -4231,6 +4232,7 @@ function collideBallPaddle(ball, player, pX, isLeft) {
 
   // ── Draft effects — work regardless of physics toggle ──
   ball._lastHitter = player;
+  reiOnHit(ball, player);
 
   if (game.mode === 'powerup') {
     // Speed Boost (on-hit)
@@ -4818,6 +4820,119 @@ function applyPersistentRandToBall(ball) {
   if (fastStacks > 0) { const mult = 1 + fastStacks * 0.25; ball.vx *= mult; ball.vy *= mult; clampSpeed(ball); }
 }
 
+/* ════════════════════════════════════════════════════════════
+   BALL SKINS — secret "Rei Ball"
+   Rare shop drop (0.1% a day), 10,000 coins, or an admin gift.
+════════════════════════════════════════════════════════════ */
+const BALL_DEFS = [
+  { id:'rei', name:'Rei Ball', price:10000, secret:true, desc:'Spins violently on every touch and fires stun rays at your opponent. You are immune to the rays.' },
+];
+function ownedBalls() { try { return loadStats().ownedBalls || []; } catch (e) { return []; } }
+function reiOwned() { return ownedBalls().includes('rei'); }
+function reiEquipped() { try { return loadStats().equippedBall === 'rei' && reiOwned(); } catch (e) { return false; } }
+function reiInRotationToday() {
+  try { if (typeof isOwner === 'function' && isOwner()) return true; } catch (e) {}
+  return (hashStr('rei-ball' + getTodayKey()) % 1000) < 1;       // 0.1% per day
+}
+function reiInit() {
+  const g = game;
+  g._reiRays = []; g._reiT = 1.2;
+  g._reiOn = !!(reiEquipped() && !g._ranked && !g._rankedBot && !g._onlineHost && !g._onlineGuest && !g._puzzle && !g._tutorial && !g._layoutEdit && !g._tmtGame);
+}
+// owner = player 1. Rays only ever hit the player who is NOT the owner and did NOT hit the ball last.
+function reiOnHit(ball, player) {
+  if (!game._reiOn || ball._isRicochet) return;
+  ball._rei = true;
+  const sgn = Math.abs(player.dy) > 0.5 ? Math.sign(player.dy) : (Math.random() < 0.5 ? -1 : 1);
+  ball.spin = sgn * (3.4 + Math.random() * 1.2);                // beyond the normal spin cap
+  ball.vy += ball.spin * 0.6;
+  ball._reiSpinFx = 1;
+  if (typeof clampSpeed === 'function') clampSpeed(ball);
+  spawnParticles(ball.x, ball.y, '#ff4466', 10);
+  game.shake = { x:0, y:0, dur:6, strength:3 };
+}
+function reiTick(dt) {
+  const g = game; if (!g._reiOn) return;
+  g.balls.forEach(b => {
+    if (b._isRicochet) return;
+    b._rei = true;
+    b._rot = (b._rot || 0) + (b.spin || 0) * 0.3 * dt;
+    if (settings.physics) { b.spin *= Math.pow(1.045, dt); const c = 4.8; b.spin = Math.max(-c, Math.min(c, b.spin)); }   // spin barely fades
+  });
+  const rays = g._reiRays;
+  for (let i = rays.length - 1; i >= 0; i--) {
+    const r = rays[i]; r.t -= dt / 60;
+    if (!r.fired && r.t <= 0) {
+      r.fired = true; r.t = 0.28;
+      const v = r.victim;
+      if (v && v !== g.p1 && v.frozenFor <= 0) { v.frozenFor = 0.85; spawnParticles(r.tx, v.y, '#ff4466', 14, true); g.shake = { x:0, y:0, dur:8, strength:5 }; }
+    } else if (r.fired && r.t <= 0) rays.splice(i, 1);
+  }
+  g._reiT -= dt / 60;
+  if (g._reiT <= 0 && g.running && !g.paused) {
+    g._reiT = 1.8 + Math.random() * 0.8;
+    const ball = g.balls.find(b => b._rei && !b._isRicochet && b.ghostTimer <= 0); if (!ball) return;
+    const last = ball._lastHitter;
+    const victim = [g.p1, g.p2].find(p => p !== g.p1 && p !== last);   // never the owner, never the player who hit it
+    if (!victim || victim.frozenFor > 0) return;
+    const tx = victim === g.p2 ? W - 20 - PADDLE_W / 2 : 20 + PADDLE_W / 2;
+    rays.push({ x:ball.x, y:ball.y, tx, ty:victim.y, victim, t:0.45, fired:false });
+  }
+}
+function reiDrawRays() {
+  const rays = game._reiRays; if (!rays || !rays.length) return;
+  rays.forEach(r => {
+    const v = r.victim, ty = v ? v.y : r.ty;
+    ctx.save(); ctx.lineCap = 'round';
+    if (!r.fired) {            // telegraph: thin flickering line
+      ctx.globalAlpha = 0.25 + 0.35 * Math.abs(Math.sin(Date.now() / 40));
+      ctx.strokeStyle = '#ff4466'; ctx.lineWidth = 1.5; ctx.setLineDash([6, 6]);
+    } else {
+      ctx.globalAlpha = Math.min(1, r.t / 0.28 + 0.2);
+      ctx.strokeStyle = '#ff2a55'; ctx.lineWidth = 7; ctx.shadowBlur = 24; ctx.shadowColor = '#ff2a55';
+    }
+    ctx.beginPath(); ctx.moveTo(r.x, r.y); ctx.lineTo(r.tx, ty); ctx.stroke();
+    if (r.fired) { ctx.strokeStyle = '#fff'; ctx.lineWidth = 2.5; ctx.shadowBlur = 0; ctx.beginPath(); ctx.moveTo(r.x, r.y); ctx.lineTo(r.tx, ty); ctx.stroke(); }
+    ctx.restore();
+  });
+}
+// Cartoon face drawn in code (no photo): spins with the ball
+function drawReiFace(c, x, y, rad, rot, mystery) {
+  c.save(); c.translate(x, y); c.rotate(rot || 0);
+  c.beginPath(); c.arc(0, 0, rad, 0, Math.PI * 2);
+  c.fillStyle = mystery ? '#2a1538' : '#f2c9a0'; c.fill();
+  if (mystery) {
+    c.fillStyle = '#ff77cc'; c.font = `800 ${rad * 1.4}px sans-serif`; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText('?', 0, rad * 0.06);
+  } else {
+    c.save(); c.beginPath(); c.arc(0, 0, rad, 0, Math.PI * 2); c.clip();
+    c.fillStyle = '#1b1410'; c.beginPath(); c.ellipse(0, -rad * 0.62, rad * 1.05, rad * 0.62, 0, 0, Math.PI * 2); c.fill();   // hair
+    c.restore();
+    c.fillStyle = '#1b1410';
+    c.beginPath(); c.ellipse(-rad * 0.36, rad * 0.02, rad * 0.11, rad * 0.16, 0, 0, Math.PI * 2); c.fill();
+    c.beginPath(); c.ellipse(rad * 0.36, rad * 0.02, rad * 0.11, rad * 0.16, 0, 0, Math.PI * 2); c.fill();
+    c.strokeStyle = '#7a3b2a'; c.lineWidth = Math.max(1, rad * 0.09); c.lineCap = 'round';
+    c.beginPath(); c.arc(0, rad * 0.32, rad * 0.22, 0.15 * Math.PI, 0.85 * Math.PI); c.stroke();
+  }
+  c.restore();
+  c.beginPath(); c.arc(x, y, rad, 0, Math.PI * 2); c.strokeStyle = mystery ? '#ff77cc' : '#ff4466'; c.lineWidth = Math.max(1.5, rad * 0.12); c.stroke();
+}
+function drawReiBall(ball) {
+  const rad = BALL_R + 5;
+  ctx.shadowBlur = 22; ctx.shadowColor = '#ff2a55';
+  if (settings.physics && Math.abs(ball.spin) > 0.1) {
+    const a = (Date.now() * 0.02 * Math.sign(ball.spin)) % (Math.PI * 2);
+    ctx.beginPath(); ctx.arc(ball.x, ball.y, rad + 7, a, a + Math.PI * 1.3); ctx.strokeStyle = 'rgba(255,60,100,.85)'; ctx.lineWidth = 3; ctx.stroke();
+    ctx.beginPath(); ctx.arc(ball.x, ball.y, rad + 12, -a, -a + Math.PI * 0.9); ctx.strokeStyle = 'rgba(255,200,230,.6)'; ctx.lineWidth = 2; ctx.stroke();
+  }
+  drawReiFace(ctx, ball.x, ball.y, rad, ball._rot || 0, false);
+  ctx.shadowBlur = 0;
+}
+function ballPreviewHtml(mystery) {
+  const id = 'bp' + Math.random().toString(36).slice(2, 7);
+  setTimeout(() => { const cv = document.getElementById(id); if (!cv) return; const c = cv.getContext('2d'); c.clearRect(0, 0, 60, 60); c.shadowBlur = 12; c.shadowColor = '#ff2a55'; drawReiFace(c, 30, 30, 20, mystery ? 0 : -0.2, mystery); }, 0);
+  return `<canvas id="${id}" width="60" height="60" style="width:46px;height:46px"></canvas>`;
+}
+
 function makeBall(mult=1) {
   const angle = (Math.random()*.8-.4);
   const speedMult = settings.ballSpeed === 'fast' ? 1.5 : settings.ballSpeed === 'slow' ? 0.65 : 1;
@@ -4871,6 +4986,7 @@ function startGame() {
 
   recalcPaddleHeight();   // paddle-size setting
   game.particles = []; game.powerups = []; game.powerupTimer = 0;
+  reiInit();
   game.rallyCount = 0; game.maxRallyThisGame = 0; game._stallT = 0;
   game._maxDeficit_p1 = 0; game._maxDeficit_p2 = 0;
   game.timeLeft = 60; game.flashAlpha = 0; game.flashColor = null;
@@ -5144,6 +5260,7 @@ function update(dt) {
   if (p2.freezeImmune > 0) p2.freezeImmune -= dt/60;
   if (p1.frozenFor > 0) p1.frozenFor -= dt/60;
   if (p2.frozenFor > 0) p2.frozenFor -= dt/60;
+  reiTick(dt);
 
   // Random power-up spawning
   if (game.mode === 'powerup' && settings.puVariant === 'random') {
@@ -5424,6 +5541,7 @@ function render(ts) {
       ctx.globalAlpha = 1;
     }
 
+    if (ball._rei && game._reiOn && !isGhost && !isDecoy) { drawReiBall(ball); ctx.globalAlpha = 1; return; }
     // Spin ring (realistic physics) — very visible
     if (settings.physics && Math.abs(ball.spin) > 0.1) {
       const si = Math.min(1, Math.abs(ball.spin) / 2.5);
@@ -5460,6 +5578,7 @@ function render(ts) {
     ctx.globalAlpha = 1;
   });
 
+  reiDrawRays();
   drawPaddle(game.p1, 20);
   drawPaddle(game.p2, W - 20 - PADDLE_W);
   drawParticles();
@@ -7375,6 +7494,13 @@ function renderShop() {
       const st = t.id === eq ? 'equipped' : o ? 'owned' : 'buy';
       return `<div class="shop-item ${t.id === eq ? 'eq' : ''}"><div class="shop-prev">${trailPreview(t.id)}</div><div class="si-name">${t.name}</div><div class="si-desc">${t.desc}</div>${shopBtn('trail:' + t.id, st, t.price)}</div>`;
     }).join('') + `</div>`;
+  } else if (_shopTab === 'balls') {
+    const ob = s.ownedBalls || [], eq = s.equippedBall || 'default';
+    const rei = BALL_DEFS[0], haveRei = ob.includes('rei'), midnight = new Date(); midnight.setHours(24, 0, 0, 0);
+    let cards = `<div class="shop-item ${eq === 'default' ? 'eq' : ''}"><div class="shop-prev"><span style="display:inline-block;width:16px;height:16px;border-radius:50%;background:#fff;box-shadow:0 0 10px #4af"></span></div><div class="si-name">Classic</div><div class="si-desc">The normal PONG+ ball.</div>${shopBtn('ball:default', eq === 'default' ? 'equipped' : 'owned', 0)}</div>`;
+    if (haveRei) cards += `<div class="shop-item ${eq === 'rei' ? 'eq' : ''}"><div class="shop-prev">${ballPreviewHtml(false)}</div><div class="si-name">${rei.name}</div><div class="si-desc">${rei.desc}</div>${shopBtn('ball:rei', eq === 'rei' ? 'equipped' : 'owned', 0)}</div>`;
+    else if (reiInRotationToday()) cards += `<div class="shop-item" style="border-color:#ff77cc88"><div class="shop-prev">${ballPreviewHtml(true)}</div><div class="si-name">???  Mystery Ball</div><div class="si-desc">A secret ball is in the shop today. What does it do? Buy it to find out…</div>${shopBtn('ball:rei', 'buy', rei.price)}</div>`;
+    h = `<div class="shop-sub">🎱 Balls · ${reiInRotationToday() && !haveRei ? 'a <span style="color:#ff77cc">mystery ball</span> is on sale for ' + msToHM(midnight - Date.now()) : 'secret balls appear here very rarely'}</div><div style="font-size:10px;color:#777;margin-bottom:6px">Special balls only work in matches against bots and local 2-player (never ranked or online).</div><div class="shop-grid">${cards}</div>`;
   } else if (_shopTab === 'maps') {
     const oa = ownedArenaList();
     h = `<div style="font-size:10px;color:#777;margin-bottom:6px">Owned maps can be picked in Settings › Arena, and show up in Random mode.</div><div class="shop-grid">` + ARENA_DEFS.map(m => {
@@ -7409,12 +7535,14 @@ function shopAct(key) {
   let price = 0, owned = false;
   if (kind === 'skin') { const sk = SKINS.find(x => x.id === id); price = sk.coins; owned = getUnlockedSkins(s, a).includes(id); }
   if (kind === 'trail') { const t = TRAIL_DEFS.find(x => x.id === id); price = t.price; owned = t.price === 0 || (s.ownedTrails || []).includes(id); }
+  if (kind === 'ball') { const b = BALL_DEFS.find(x => x.id === id); price = b ? b.price : 0; owned = !b || (s.ownedBalls || []).includes(id); }
   if (kind === 'map') { const m = ARENA_DEFS.find(x => x.id === id); price = m.price; owned = m.price === 0 || (s.ownedArenas || []).includes(id); }
   if (kind === 'card') { const c = DRAFT_CARDS.find(x => x.id === id); price = CARD_PRICE[c.rarity]; owned = getUnlockedCards(s).includes(id); }
   if (owned) {
     if (kind === 'skin') equipSkin(id);
     if (kind === 'trail') { s.equippedTrail = id; saveStats(s); _activeTrailId = id; }
     if (kind === 'map') selectArena(id);
+    if (kind === 'ball') { s.equippedBall = id; saveStats(s); }
     _shopConfirm = null; renderShop(); return;
   }
   if ((s.coins || 0) < price) { econToast(`Not enough coins — you need 🪙 ${price - (s.coins || 0)} more`); return; }
@@ -7426,6 +7554,7 @@ function shopAct(key) {
   if (kind === 'skin') { s.ownedSkins = (s.ownedSkins || []).concat([id]); s.equippedSkin = id; _activeSkinId = id; }
   if (kind === 'trail') { s.ownedTrails = (s.ownedTrails || []).concat([id]); s.equippedTrail = id; _activeTrailId = id; }
   if (kind === 'map') s.ownedArenas = (s.ownedArenas || []).concat([id]);
+  if (kind === 'ball') { s.ownedBalls = (s.ownedBalls || []).concat([id]); s.equippedBall = id; }
   if (kind === 'card') { s.unlockedCards = getUnlockedCards(s).concat([id]); if (s.cardProgress) delete s.cardProgress[id]; }
   saveStats(s);
   econToast('✅ Purchased!' + (kind === 'card' && s.unlockedCards.length === 5 ? '<br><span style="color:#00ffff">⚡ Draft mode unlocked!</span>' : ''), 2200);
@@ -8526,6 +8655,7 @@ async function adminClaimGifts() {
     got.forEach(g => {
       coins += g.coins || 0; xp += g.xp || 0;
       if (g.card && DRAFT_CARDS.some(c => c.id === g.card) && !getUnlockedCards(s).includes(g.card)) { s.unlockedCards = getUnlockedCards(s).concat([g.card]); notes.push('🃏 ' + DRAFT_CARDS.find(c => c.id === g.card).name); }
+      if (g.card === 'ball:rei' && !(s.ownedBalls || []).includes('rei')) { s.ownedBalls = (s.ownedBalls || []).concat(['rei']); notes.push('🎱 Rei Ball'); }
       if (g.note) notes.push('“' + escHtml(g.note) + '”');
     });
     s.coins = (s.coins || 0) + coins; s.xp = oldXp + xp;
@@ -8624,7 +8754,7 @@ async function adminGift(i) {
   const u = window._admRows[i];
   const coins = parseInt(prompt(`Gift to ${u.username} — coins:`, '500') || '0', 10) || 0;
   const xp = parseInt(prompt('XP:', '0') || '0', 10) || 0;
-  const card = (prompt('Card id to unlock (optional, e.g. supernova):', '') || '').trim();
+  const card = (prompt('Card id to unlock (optional, e.g. supernova) — or type ball:rei to gift the Rei Ball:', '') || '').trim();
   const note = (prompt('Message (optional):', 'Enjoy!') || '').trim();
   if (!coins && !xp && !card) return;
   await adminCall('admin_gift', { target: u.user_id, g_coins: coins, g_xp: xp, g_card: card, g_note: note }, `Gift sent to ${u.username} (they get it next time they're online)`);
