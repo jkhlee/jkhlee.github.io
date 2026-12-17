@@ -699,6 +699,14 @@ html,body{overscroll-behavior:none;-webkit-touch-callout:none}
       <div><div class="setting-label">P2 Charge</div><div class="setting-desc">Hold to charge shot</div></div>
       <button class="ctrl-remap-btn" id="ctrl-p2Charge" onclick="startRemap('p2Charge')"></button>
     </div>
+    <div class="setting-row">
+      <div><div class="setting-label">P2 Active Ability 1</div><div class="setting-desc">Key for player 2's first ability card</div></div>
+      <button class="ctrl-remap-btn" id="ctrl-p2Ability1" onclick="startRemap('p2Ability1')"></button>
+    </div>
+    <div class="setting-row">
+      <div><div class="setting-label">P2 Active Ability 2</div><div class="setting-desc">Key for player 2's second ability card</div></div>
+      <button class="ctrl-remap-btn" id="ctrl-p2Ability2" onclick="startRemap('p2Ability2')"></button>
+    </div>
 
     <div class="settings-section" style="margin-top:20px;color:#ff6666">🚫 CHEATS</div>
     <div style="display:flex;align-items:flex-start;gap:10px;padding:10px 15px;background:#ff444414;border:1px solid #ff444455;border-radius:5px;font-size:11px;color:#ff8888;line-height:1.5;margin-bottom:8px">
@@ -780,8 +788,8 @@ html,body{overscroll-behavior:none;-webkit-touch-callout:none}
       <h3 class="p2c">Player 2 / AI (Right)</h3>
       <div class="control-row"><span class="key">[</span><span class="key">'</span> Move up / down</div>
       <div class="control-row"><span class="key">Right Shift</span> Hold to charge a power smash</div>
-      <div class="control-row"><span class="key">K</span> Activate Turbo (if drafted)</div>
-      <div class="control-row"><span class="key">I</span> Fire Supernova (if drafted)</div>
+      <div class="control-row"><span class="key">K</span> Active Ability 1 (if drafted)</div>
+      <div class="control-row"><span class="key">I</span> Active Ability 2 (if drafted)</div>
       <div class="control-row"><span class="key">[ [</span> / <span class="key">' '</span> Double-tap to Dash</div>
     </div>
   </div>
@@ -1620,13 +1628,15 @@ const controls = {
   p1Charge: 'ShiftLeft',
   p1Ability1: 'KeyD',
   p1Ability2: 'KeyE',
+  p2Ability1: 'KeyK',
+  p2Ability2: 'KeyI',
   p2Up:     'ArrowUp',
   p2Down:   'ArrowDown',
   p2Charge: 'ArrowLeft',
 };
 const CONTROL_DEFAULTS = {
   p1Up:'KeyW', p1Down:'KeyS', p1Charge:'ShiftLeft', p1Ability1:'KeyD', p1Ability2:'KeyE',
-  p2Up:'ArrowUp', p2Down:'ArrowDown', p2Charge:'ArrowLeft',
+  p2Up:'ArrowUp', p2Down:'ArrowDown', p2Charge:'ArrowLeft', p2Ability1:'KeyK', p2Ability2:'KeyI',
 };
 
 const settings = {
@@ -2593,7 +2603,7 @@ function stopRemap() {
   }
 }
 function updateControlDisplay() {
-  ['p1Up','p1Down','p1Charge','p1Ability1','p1Ability2','p2Up','p2Down','p2Charge'].forEach(k => {
+  ['p1Up','p1Down','p1Charge','p1Ability1','p1Ability2','p2Up','p2Down','p2Charge','p2Ability1','p2Ability2'].forEach(k => {
     const btn = document.getElementById('ctrl-' + k);
     if (btn) btn.textContent = keyLabel(controls[k]);
   });
@@ -4998,8 +5008,8 @@ document.addEventListener('keydown', e => {
   if (game.running && !game.paused && !game.draftActive) {
     if (e.code === controls.p1Ability2) activateSupernova(game.p1);
     if (e.code === controls.p1Ability1) activateTurbo(game.p1);
-    if (e.code === 'KeyI' && game.opponent === '2p') activateSupernova(game.p2);
-    if (e.code === 'KeyK' && game.opponent === '2p') activateTurbo(game.p2);
+    if (e.code === controls.p2Ability2 && game.opponent === '2p') activateSupernova(game.p2);
+    if (e.code === controls.p2Ability1 && game.opponent === '2p') activateTurbo(game.p2);
   }
   // Dash — double-tap W/S (P1) or ArrowUp/Down (P2) within 250ms; ignore key-repeat
   if (settings.physics && game.running && !game.paused && !game.draftActive && !e.repeat) {
