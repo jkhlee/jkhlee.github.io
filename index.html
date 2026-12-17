@@ -4825,7 +4825,7 @@ function applyPersistentRandToBall(ball) {
    Rare shop drop (0.1% a day), 10,000 coins, or an admin gift.
 ════════════════════════════════════════════════════════════ */
 const BALL_DEFS = [
-  { id:'rei', name:'Rei Ball', price:10000, secret:true, desc:'Spins violently on every touch and fires stun rays at your opponent. You are immune to the rays.' },
+  { id:'rei', name:'Rei Ball', price:10000, secret:true, desc:'The face spins like crazy and sprays ricocheting lasers from its mouth. They bounce off walls and your paddle, and freeze your opponent for 0.5s.' },
 ];
 function ownedBalls() { try { return loadStats().ownedBalls || []; } catch (e) { return []; } }
 function reiOwned() { return ownedBalls().includes('rei'); }
@@ -4836,82 +4836,125 @@ function reiInRotationToday() {
 }
 function reiInit() {
   const g = game;
-  g._reiRays = []; g._reiT = 1.2;
+  g._reiBolts = []; g._reiT = 0.5; g._reiSayT = 0; g._reiSayShow = 0;
   g._reiOn = !!(reiEquipped() && !g._ranked && !g._rankedBot && !g._onlineHost && !g._onlineGuest && !g._puzzle && !g._tutorial && !g._layoutEdit && !g._tmtGame);
 }
-// owner = player 1. Rays only ever hit the player who is NOT the owner and did NOT hit the ball last.
+// Rei Ball: the face spins crazily (visual) while the ball itself stays medium-high speed.
+// Laser bolts spray out of its mouth in whatever direction the face points, bounce off walls and the owner's paddle,
+// can knock the ball around, and freeze the enemy paddle for 0.5s.
+const REI_MIN_SPEED = 8.5, REI_MAX_SPEED = 12;
 function reiOnHit(ball, player) {
   if (!game._reiOn || ball._isRicochet) return;
   ball._rei = true;
   const sgn = Math.abs(player.dy) > 0.5 ? Math.sign(player.dy) : (Math.random() < 0.5 ? -1 : 1);
-  ball.spin = sgn * (3.4 + Math.random() * 1.2);                // beyond the normal spin cap
-  ball.vy += ball.spin * 0.6;
-  ball._reiSpinFx = 1;
-  if (typeof clampSpeed === 'function') clampSpeed(ball);
-  spawnParticles(ball.x, ball.y, '#ff4466', 10);
-  game.shake = { x:0, y:0, dur:6, strength:3 };
+  ball.spin = sgn * 0.9;                       // gentle real spin so the path stays readable
+  ball._spinV = sgn * (0.42 + Math.random() * 0.12);   // visual spin (radians / frame): very fast
+  game.shake = { x:0, y:0, dur:5, strength:2 };
+  game._reiSayT = Math.max(game._reiSayT || 0, 0);
+}
+function reiClampSpeed(b) {
+  const v = Math.hypot(b.vx, b.vy) || 1;
+  const t = Math.max(REI_MIN_SPEED, Math.min(REI_MAX_SPEED, v));
+  if (Math.abs(t - v) > 0.01) { b.vx *= t / v; b.vy *= t / v; }
+  b.speed = t;
 }
 function reiTick(dt) {
   const g = game; if (!g._reiOn) return;
   g.balls.forEach(b => {
     if (b._isRicochet) return;
     b._rei = true;
-    b._rot = (b._rot || 0) + (b.spin || 0) * 0.3 * dt;
-    if (settings.physics) { b.spin *= Math.pow(1.045, dt); const c = 4.8; b.spin = Math.max(-c, Math.min(c, b.spin)); }   // spin barely fades
+    if (!b._spinV) b._spinV = (Math.random() < 0.5 ? -1 : 1) * 0.45;
+    b._rot = (b._rot || 0) + b._spinV * dt;
+    if (settings.physics) b.spin = Math.max(-1.4, Math.min(1.4, b.spin));
+    if (Math.abs(b.vx) + Math.abs(b.vy) > 0.1) reiClampSpeed(b);
   });
-  const rays = g._reiRays;
-  for (let i = rays.length - 1; i >= 0; i--) {
-    const r = rays[i]; r.t -= dt / 60;
-    if (!r.fired && r.t <= 0) {
-      r.fired = true; r.t = 0.28;
-      const v = r.victim;
-      if (v && v !== g.p1 && v.frozenFor <= 0) { v.frozenFor = 0.85; spawnParticles(r.tx, v.y, '#ff4466', 14, true); g.shake = { x:0, y:0, dur:8, strength:5 }; }
-    } else if (r.fired && r.t <= 0) rays.splice(i, 1);
-  }
+  if (!g.running || g.paused) return;
+  const tot = g.p1.score + g.p2.score; if (g._reiScore !== tot) { g._reiScore = tot; g._reiBolts = []; }   // new point: clear the field
+  const bolts = g._reiBolts, ball = g.balls.find(b => b._rei && !b._isRicochet && b.ghostTimer <= 0);
+  // ── spray from the mouth ──
   g._reiT -= dt / 60;
-  if (g._reiT <= 0 && g.running && !g.paused) {
-    g._reiT = 1.8 + Math.random() * 0.8;
-    const ball = g.balls.find(b => b._rei && !b._isRicochet && b.ghostTimer <= 0); if (!ball) return;
-    const last = ball._lastHitter;
-    const victim = [g.p1, g.p2].find(p => p !== g.p1 && p !== last);   // never the owner, never the player who hit it
-    if (!victim || victim.frozenFor > 0) return;
-    const tx = victim === g.p2 ? W - 20 - PADDLE_W / 2 : 20 + PADDLE_W / 2;
-    rays.push({ x:ball.x, y:ball.y, tx, ty:victim.y, victim, t:0.45, fired:false });
+  if (ball && g._reiT <= 0 && bolts.length < 70 && (Math.abs(ball.vx) > 0.5)) {
+    g._reiT = 0.085;
+    const ang = (ball._rot || 0) + Math.PI / 2 + (Math.random() - 0.5) * 0.5;   // out of the mouth, wherever it is pointing
+    const sp = 6.5 + Math.random() * 2.5, mr = BALL_R + 5;
+    bolts.push({ x: ball.x + Math.cos(ang) * mr * 0.6, y: ball.y + Math.sin(ang) * mr * 0.6, vx: Math.cos(ang) * sp, vy: Math.sin(ang) * sp, age: 0, life: 4.5 });
   }
+  // ── move / bounce / hit ──
+  const p1 = g.p1, p2 = g.p2, hit = [];
+  for (let i = bolts.length - 1; i >= 0; i--) {
+    const k = bolts[i]; k.age += dt / 60; k.x += k.vx * dt; k.y += k.vy * dt;
+    if (k.age > k.life) { bolts.splice(i, 1); continue; }
+    if (k.y < 0) { k.y = 0; k.vy = Math.abs(k.vy); } else if (k.y > H) { k.y = H; k.vy = -Math.abs(k.vy); }
+    if (k.x < 0) { k.x = 0; k.vx = Math.abs(k.vx); } else if (k.x > W) { k.x = W; k.vx = -Math.abs(k.vx); }
+    // owner's paddle (left): bounces the bolt back
+    const p1x = 20 + PADDLE_W;
+    if (k.vx < 0 && k.x <= p1x && k.x >= 12 && Math.abs(k.y - p1.y) < p1.height / 2 + 3) { k.x = p1x + 1; k.vx = Math.abs(k.vx); }
+    // enemy paddle (right): freezes it for 0.5s, then it has a brief grace period
+    const p2x = W - 20 - PADDLE_W;
+    if (k.vx > 0 && k.x >= p2x && k.x <= W - 12 && Math.abs(k.y - p2.y) < p2.height / 2 + 3) {
+      if (p2.frozenFor <= 0 && !(p2._reiGrace > 0)) { p2.frozenFor = 0.5; p2._reiGrace = 1.1; spawnParticles(k.x, k.y, '#ff4466', 12, true); g.shake = { x:0, y:0, dur:6, strength:4 }; }
+      bolts.splice(i, 1); continue;
+    }
+    // bolts knock the Rei ball around
+    if (ball && k.age > 0.18) {
+      const dx = ball.x - k.x, dy = ball.y - k.y;
+      if (dx * dx + dy * dy < (BALL_R + 7) * (BALL_R + 7)) {
+        ball.vx += k.vx * 0.5; ball.vy += k.vy * 0.5; reiClampSpeed(ball);
+        ball._spinV = (ball._spinV || 0.45) * (Math.random() < 0.3 ? -1 : 1);
+        spawnParticles(k.x, k.y, '#ffd0e0', 5);
+        bolts.splice(i, 1); continue;
+      }
+    }
+  }
+  if (p2._reiGrace > 0) p2._reiGrace -= dt / 60;
+  // catchphrase
+  g._reiSayT = (g._reiSayT || 0) - dt / 60;
+  if (g._reiSayT <= 0) { g._reiSayT = 7; g._reiSayShow = 1.8; }
+  if (g._reiSayShow > 0) g._reiSayShow -= dt / 60;
 }
 function reiDrawRays() {
-  const rays = game._reiRays; if (!rays || !rays.length) return;
-  rays.forEach(r => {
-    const v = r.victim, ty = v ? v.y : r.ty;
-    ctx.save(); ctx.lineCap = 'round';
-    if (!r.fired) {            // telegraph: thin flickering line
-      ctx.globalAlpha = 0.25 + 0.35 * Math.abs(Math.sin(Date.now() / 40));
-      ctx.strokeStyle = '#ff4466'; ctx.lineWidth = 1.5; ctx.setLineDash([6, 6]);
-    } else {
-      ctx.globalAlpha = Math.min(1, r.t / 0.28 + 0.2);
-      ctx.strokeStyle = '#ff2a55'; ctx.lineWidth = 7; ctx.shadowBlur = 24; ctx.shadowColor = '#ff2a55';
-    }
-    ctx.beginPath(); ctx.moveTo(r.x, r.y); ctx.lineTo(r.tx, ty); ctx.stroke();
-    if (r.fired) { ctx.strokeStyle = '#fff'; ctx.lineWidth = 2.5; ctx.shadowBlur = 0; ctx.beginPath(); ctx.moveTo(r.x, r.y); ctx.lineTo(r.tx, ty); ctx.stroke(); }
-    ctx.restore();
+  const g = game; if (!g._reiOn) return;
+  const bolts = g._reiBolts || [];
+  ctx.save(); ctx.lineCap = 'round';
+  bolts.forEach(k => {
+    const m = Math.hypot(k.vx, k.vy) || 1, ux = k.vx / m, uy = k.vy / m;
+    ctx.globalAlpha = Math.min(1, (k.life - k.age) * 2);
+    ctx.shadowBlur = 14; ctx.shadowColor = '#ff2a55'; ctx.strokeStyle = '#ff3b6b'; ctx.lineWidth = 4;
+    ctx.beginPath(); ctx.moveTo(k.x - ux * 12, k.y - uy * 12); ctx.lineTo(k.x, k.y); ctx.stroke();
+    ctx.shadowBlur = 0; ctx.strokeStyle = '#fff'; ctx.lineWidth = 1.5;
+    ctx.beginPath(); ctx.moveTo(k.x - ux * 8, k.y - uy * 8); ctx.lineTo(k.x, k.y); ctx.stroke();
   });
+  ctx.restore();
+  const ball = g.balls.find(b => b._rei);
+  if (ball && g._reiSayShow > 0) {
+    ctx.save(); ctx.globalAlpha = Math.min(1, g._reiSayShow * 2);
+    ctx.font = '700 13px sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    const txt = "hi, I'm rei nguyen", tw = ctx.measureText(txt).width + 18;
+    const bx = Math.max(tw / 2 + 4, Math.min(W - tw / 2 - 4, ball.x)), by = Math.max(24, ball.y - 30);
+    ctx.fillStyle = 'rgba(20,8,24,.85)'; ctx.strokeStyle = '#ff77cc'; ctx.lineWidth = 1.5;
+    ctx.beginPath(); ctx.roundRect ? ctx.roundRect(bx - tw / 2, by - 12, tw, 24, 8) : ctx.rect(bx - tw / 2, by - 12, tw, 24); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = '#fff'; ctx.fillText(txt, bx, by + 1);
+    ctx.restore();
+  }
 }
-// Cartoon face drawn in code (no photo): spins with the ball
-function drawReiFace(c, x, y, rad, rot, mystery) {
+// Cartoon face drawn in code (a generic cartoon boy, no photo): short dark hair, no glasses; spins with the ball
+function drawReiFace(c, x, y, rad, rot, mystery, mouthOpen) {
   c.save(); c.translate(x, y); c.rotate(rot || 0);
   c.beginPath(); c.arc(0, 0, rad, 0, Math.PI * 2);
-  c.fillStyle = mystery ? '#2a1538' : '#f2c9a0'; c.fill();
+  c.fillStyle = mystery ? '#2a1538' : '#f0c8a0'; c.fill();
   if (mystery) {
     c.fillStyle = '#ff77cc'; c.font = `800 ${rad * 1.4}px sans-serif`; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText('?', 0, rad * 0.06);
   } else {
     c.save(); c.beginPath(); c.arc(0, 0, rad, 0, Math.PI * 2); c.clip();
-    c.fillStyle = '#1b1410'; c.beginPath(); c.ellipse(0, -rad * 0.62, rad * 1.05, rad * 0.62, 0, 0, Math.PI * 2); c.fill();   // hair
+    c.fillStyle = '#17110e';
+    c.beginPath(); c.moveTo(-rad * 1.1, -rad * 0.1); c.quadraticCurveTo(-rad * 0.9, -rad * 1.05, 0, -rad * 1.05); c.quadraticCurveTo(rad * 0.9, -rad * 1.05, rad * 1.1, -rad * 0.1);
+    c.lineTo(rad * 0.7, -rad * 0.38); c.lineTo(rad * 0.3, -rad * 0.22); c.lineTo(-rad * 0.1, -rad * 0.42); c.lineTo(-rad * 0.5, -rad * 0.2); c.lineTo(-rad * 0.8, -rad * 0.4); c.closePath(); c.fill();   // fringe
     c.restore();
-    c.fillStyle = '#1b1410';
-    c.beginPath(); c.ellipse(-rad * 0.36, rad * 0.02, rad * 0.11, rad * 0.16, 0, 0, Math.PI * 2); c.fill();
-    c.beginPath(); c.ellipse(rad * 0.36, rad * 0.02, rad * 0.11, rad * 0.16, 0, 0, Math.PI * 2); c.fill();
-    c.strokeStyle = '#7a3b2a'; c.lineWidth = Math.max(1, rad * 0.09); c.lineCap = 'round';
-    c.beginPath(); c.arc(0, rad * 0.32, rad * 0.22, 0.15 * Math.PI, 0.85 * Math.PI); c.stroke();
+    c.fillStyle = '#17110e';
+    c.beginPath(); c.ellipse(-rad * 0.36, rad * 0.0, rad * 0.1, rad * 0.15, 0, 0, Math.PI * 2); c.fill();
+    c.beginPath(); c.ellipse(rad * 0.36, rad * 0.0, rad * 0.1, rad * 0.15, 0, 0, Math.PI * 2); c.fill();
+    if (mouthOpen) { c.fillStyle = '#5a1a1a'; c.beginPath(); c.ellipse(0, rad * 0.42, rad * 0.24, rad * 0.2, 0, 0, Math.PI * 2); c.fill(); c.fillStyle = '#ff5577'; c.beginPath(); c.ellipse(0, rad * 0.5, rad * 0.14, rad * 0.08, 0, 0, Math.PI * 2); c.fill(); }
+    else { c.strokeStyle = '#7a3b2a'; c.lineWidth = Math.max(1, rad * 0.09); c.lineCap = 'round'; c.beginPath(); c.arc(0, rad * 0.3, rad * 0.22, 0.15 * Math.PI, 0.85 * Math.PI); c.stroke(); }
   }
   c.restore();
   c.beginPath(); c.arc(x, y, rad, 0, Math.PI * 2); c.strokeStyle = mystery ? '#ff77cc' : '#ff4466'; c.lineWidth = Math.max(1.5, rad * 0.12); c.stroke();
@@ -4919,17 +4962,15 @@ function drawReiFace(c, x, y, rad, rot, mystery) {
 function drawReiBall(ball) {
   const rad = BALL_R + 5;
   ctx.shadowBlur = 22; ctx.shadowColor = '#ff2a55';
-  if (settings.physics && Math.abs(ball.spin) > 0.1) {
-    const a = (Date.now() * 0.02 * Math.sign(ball.spin)) % (Math.PI * 2);
-    ctx.beginPath(); ctx.arc(ball.x, ball.y, rad + 7, a, a + Math.PI * 1.3); ctx.strokeStyle = 'rgba(255,60,100,.85)'; ctx.lineWidth = 3; ctx.stroke();
-    ctx.beginPath(); ctx.arc(ball.x, ball.y, rad + 12, -a, -a + Math.PI * 0.9); ctx.strokeStyle = 'rgba(255,200,230,.6)'; ctx.lineWidth = 2; ctx.stroke();
-  }
-  drawReiFace(ctx, ball.x, ball.y, rad, ball._rot || 0, false);
+  const a = (Date.now() * 0.03 * Math.sign(ball._spinV || 1)) % (Math.PI * 2);
+  ctx.beginPath(); ctx.arc(ball.x, ball.y, rad + 7, a, a + Math.PI * 1.3); ctx.strokeStyle = 'rgba(255,60,100,.85)'; ctx.lineWidth = 3; ctx.stroke();
+  ctx.beginPath(); ctx.arc(ball.x, ball.y, rad + 12, -a, -a + Math.PI * 0.9); ctx.strokeStyle = 'rgba(255,200,230,.6)'; ctx.lineWidth = 2; ctx.stroke();
+  drawReiFace(ctx, ball.x, ball.y, rad, ball._rot || 0, false, true);
   ctx.shadowBlur = 0;
 }
 function ballPreviewHtml(mystery) {
   const id = 'bp' + Math.random().toString(36).slice(2, 7);
-  setTimeout(() => { const cv = document.getElementById(id); if (!cv) return; const c = cv.getContext('2d'); c.clearRect(0, 0, 60, 60); c.shadowBlur = 12; c.shadowColor = '#ff2a55'; drawReiFace(c, 30, 30, 20, mystery ? 0 : -0.2, mystery); }, 0);
+  setTimeout(() => { const cv = document.getElementById(id); if (!cv) return; const c = cv.getContext('2d'); c.clearRect(0, 0, 60, 60); c.shadowBlur = 12; c.shadowColor = '#ff2a55'; drawReiFace(c, 30, 30, 20, mystery ? 0 : -0.2, mystery, !mystery); }, 0);
   return `<canvas id="${id}" width="60" height="60" style="width:46px;height:46px"></canvas>`;
 }
 
@@ -5541,7 +5582,7 @@ function render(ts) {
       ctx.globalAlpha = 1;
     }
 
-    if (ball._rei && game._reiOn && !isGhost && !isDecoy) { drawReiBall(ball); ctx.globalAlpha = 1; return; }
+    if (game._reiOn && !isGhost && !isDecoy) { drawReiBall(ball); ctx.globalAlpha = 1; return; }
     // Spin ring (realistic physics) — very visible
     if (settings.physics && Math.abs(ball.spin) > 0.1) {
       const si = Math.min(1, Math.abs(ball.spin) / 2.5);
