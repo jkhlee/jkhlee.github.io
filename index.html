@@ -725,10 +725,10 @@ html,body{overscroll-behavior:none;-webkit-touch-callout:none}
     <div class="settings-section" style="margin-top:20px;color:#ff6666">🚫 CHEATS</div>
     <div style="display:flex;align-items:flex-start;gap:10px;padding:10px 15px;background:#ff444414;border:1px solid #ff444455;border-radius:5px;font-size:11px;color:#ff8888;line-height:1.5;margin-bottom:8px">
       <span style="font-size:16px">⚠️</span>
-      <span><strong>Cheats count as cheating.</strong> While any cheat is on you earn <strong>0 XP and 0 coins</strong>, make <strong>no quest progress</strong> and unlock <strong>no achievements</strong>. Cheats are switched off in ranked and online matches.</span>
+      <span><strong>Cheats count as cheating.</strong> While any cheat is on (including a <strong>Large</strong> paddle) you earn <strong>0 XP and 0 coins</strong>, make <strong>no quest progress</strong> and unlock <strong>no achievements</strong>. Cheats are switched off in ranked and online matches.</span>
     </div>
     <div class="setting-row">
-      <div><div class="setting-label">Paddle Size</div><div class="setting-desc">Making your paddle larger (easier) or smaller (harder). Large and small are cheats — no rewards.</div></div>
+      <div><div class="setting-label">Paddle Size</div><div class="setting-desc">LARGE is a cheat (no rewards). SMALL is a harder challenge: +20% coins &amp; XP, bots only (not 2-player, online or ranked).</div></div>
       <div class="score-selector">
         <div class="ps-opt score-opt" data-ps="small" onclick="selectPaddleSize('small')">SMALL</div>
         <div class="ps-opt score-opt selected" data-ps="normal" onclick="selectPaddleSize('normal')">NORMAL</div>
@@ -2481,7 +2481,8 @@ function selectPaddleSize(v) {
   document.querySelectorAll('.ps-opt').forEach(el => el.classList.toggle('selected', el.dataset.ps === v));
   if (game.p1 && game.p2) { try { recalcPaddleHeight(); } catch(e) {} }
   updateExtraOptionsWarning();
-  if (v !== 'normal') econToast('⚠️ Cheat on: no XP, coins, quests or achievements', 2600);
+  if (v === 'large') econToast('⚠️ Large paddle is a cheat: no XP, coins, quests or achievements', 3000);
+  else if (v === 'small') econToast('🤏 Small paddle: +20% coins &amp; XP vs bots (not in 2-player, online or ranked)', 3400);
 }
 function selectBallSpeed(s) {
   settings.ballSpeed = s;
@@ -3566,7 +3567,7 @@ function recalcPaddleHeight() {
     const gcStacks     = getPlayerDraftStacks(p, 'glasscannon');
     const gcShrink     = gcStacks === 1 ? 0.20 : gcStacks === 2 ? 0.35 : gcStacks === 3 ? 0.45 : 0;
     p.height = PADDLE_H * (1 + bigStacks * 0.25) * (1 - sappStacks * 0.18 * (getPlayerDraftStacks(p, 'ironwall') ? 0.5 : 1)) * (1 - gcShrink);
-    if (p === game.p1) p.height *= settings.paddleSize === 'large' ? 1.5 : settings.paddleSize === 'small' ? 0.6 : 1;   // cheat: your paddle only
+    if (p === game.p1) p.height *= settings.paddleSize === 'large' ? 1.5 : smallPaddleActive() ? 0.6 : 1;   // your paddle only
     p.height += p.randBigPaddle * PADDLE_H * 0.5;
     p.height = Math.max(24, p.height - p.randShrink * PADDLE_H * 0.3);
   });
@@ -4095,9 +4096,14 @@ function confirmLoadout() {
   startGame();
 }
 
+// Small paddle: a fair challenge setting (+20% coins & XP) — only against bots, never local 2P or online player-vs-player
+function smallPaddleActive() {
+  return settings.paddleSize === 'small' && game.opponent !== '2p' && !game._onlineHost && !game._onlineGuest &&
+         !game._ranked && !game._puzzle && !game._tutorial;
+}
 function hasExtraOptions() {
   return settings.ballSpeed !== 'normal' || settings.orbRate !== 'normal' ||
-         settings.draftInterval !== 25 || settings.bigBall || settings.paddleSize !== 'normal' ||
+         settings.draftInterval !== 25 || settings.bigBall || settings.paddleSize === 'large' ||
          settings.infiniteStamina || settings.infinitePowerups || settings.customLoadout;
 }
 function updateExtraOptionsWarning() {
@@ -4589,6 +4595,7 @@ function endGame(winner) {
     // Longer matches pay more: first-to-5 ×0.7, 11 ×1, 21 ×1.6 (other lengths interpolate)
     game._lenFactor = matchLengthFactor();
     xpGained = Math.round(xpGained * game._lenFactor); coinsGained = Math.round(coinsGained * game._lenFactor);
+    if (smallPaddleActive()) { xpGained = Math.round(xpGained * 1.2); coinsGained = Math.round(coinsGained * 1.2); game._smallBonus = true; } else game._smallBonus = false;   // small paddle: +20%
     xpGained += game.newAchievements.length * 50;   // achievement bonus isn't scaled
     const _oldXp = st.xp || 0;
     st.xp    = _oldXp + xpGained;
@@ -4819,6 +4826,7 @@ function startGame() {
     recalcPaddleHeight();
   }
 
+  recalcPaddleHeight();   // paddle-size setting
   game.particles = []; game.powerups = []; game.powerupTimer = 0;
   game.rallyCount = 0; game.maxRallyThisGame = 0; game._stallT = 0;
   game._maxDeficit_p1 = 0; game._maxDeficit_p2 = 0;
@@ -6682,7 +6690,7 @@ function puzzleState() { const p = loadStats().puzzle; return (p && p.day === pu
 function puzzleRefreshBtn() {
   const b = document.getElementById('daily-challenge-btn'); if (!b) return;
   const pz = puzzleToday(), st = puzzleState();
-  b.innerHTML = st.solved ? `✅ DAILY PUZZLE · SOLVED` : `🧩 DAILY PUZZLE · ${pz.name.toUpperCase()}`;
+  b.innerHTML = st.solved ? `✅ DAILY PUZZLE · SOLVED (PLAY AGAIN)` : `🧩 DAILY PUZZLE · ${pz.name.toUpperCase()}`;
 }
 function puzzleBox(html) {
   let el = document.getElementById('puzzle-box');
@@ -6695,7 +6703,8 @@ function puzzleBoxClose() { const el = document.getElementById('puzzle-box'); if
 
 function startDailyPuzzle() {
   const pz = puzzleToday(), st = puzzleState();
-  if (st.solved) {
+  if (st.solved) { puzzleBegin(true); return; }   // replay as often as you like (rewards are paid once per day)
+  if (false) {
     puzzleBox(`<div style="font-size:34px">✅</div><div style="font-size:16px;font-weight:800;letter-spacing:3px;color:#44ff99;margin:4px 0">TODAY'S PUZZLE SOLVED</div>
       <div style="font-size:13px;color:#ffcc33;margin-bottom:6px">${pz.icon} ${pz.name}</div>
       <div style="font-size:12px;color:#aab;line-height:1.6">Solved in ${st.attempts} attempt${st.attempts === 1 ? '' : 's'} · 🔥 streak ${loadStats().puzzleStreak || 1}<br>A new puzzle arrives at midnight.</div>
@@ -6739,7 +6748,7 @@ function puzzleHud() {
   let el = document.getElementById('puzzle-hud');
   if (!el) { el = document.createElement('div'); el.id = 'puzzle-hud'; document.body.appendChild(el); }
   el.style.cssText = 'position:fixed;top:6px;left:50%;transform:translateX(-50%);z-index:960;max-width:min(520px,70vw);background:#07071acc;border:1px solid #ffcc3366;border-radius:10px;padding:6px 12px;text-align:center;color:#ddd;font-size:11px;line-height:1.45;pointer-events:auto';
-  el.innerHTML = `<div style="color:#ffcc33;font-weight:800;letter-spacing:2px;font-size:11px">${d.icon} DAILY PUZZLE · ${d.name.toUpperCase()}${P.practice ? ' · PRACTICE' : ''} <span style="color:#889;font-weight:600">· attempt ${P.attempts || 1}</span></div>
+  el.innerHTML = `<div style="color:#ffcc33;font-weight:800;letter-spacing:2px;font-size:11px">${d.icon} DAILY PUZZLE · ${d.name.toUpperCase()}${P.practice ? ' · REPLAY' : ''} <span style="color:#889;font-weight:600">· attempt ${P.attempts || 1}</span></div>
     <div style="color:#fff">${d.obj}</div><div style="color:#8ab;font-size:10px">${d.intro}</div>
     <div id="puzzle-hint" style="display:${P.hints ? 'block' : 'none'};color:#ffe066;font-size:10px;margin-top:3px">💡 ${d.hint}</div>
     <button onclick="puzzleHint()" style="margin-top:4px;background:none;border:1px solid #ffcc3355;color:#ffcc33;border-radius:5px;font-size:10px;padding:2px 10px;cursor:pointer;font-family:inherit">💡 HINT</button>`;
@@ -6792,10 +6801,10 @@ function puzzleSolve() {
       try { levelUpCheck(s, oldXp, s.xp); } catch(e) {}
       saveStats(s);
       reward = `<div style="font-size:14px;color:#ffe066;margin:6px 0">+${coins} 🪙 &nbsp; +${xp} XP</div><div style="font-size:12px;color:#ff9944">🔥 ${s.puzzleStreak}-day streak</div>`;
-    } else reward = `<div style="font-size:11px;color:#889;margin:6px 0">Practice run — no rewards.</div>`;
+    } else reward = `<div style="font-size:11px;color:#889;margin:6px 0">Replay — daily rewards are paid once per day.</div>`;
     puzzleBox(`<div style="font-size:34px">✅</div><div style="font-size:16px;font-weight:800;letter-spacing:3px;color:#44ff99;margin:4px 0">PUZZLE SOLVED!</div>
       <div style="font-size:12px;color:#aab">${P.attempts} attempt${P.attempts === 1 ? '' : 's'}${P.hints ? ' · hint used' : ''}</div>${reward}
-      <button style="${_pzBtn}" onclick="puzzleBoxClose();quitGame()">DONE</button>`);
+      <button style="${_pzBtn}" onclick="puzzleBoxClose();startGame()">PLAY AGAIN</button><button style="${_pzBtn};border-color:#667;color:#aab" onclick="puzzleBoxClose();quitGame()">DONE</button>`);
   }, 700);
 }
 
@@ -7929,7 +7938,7 @@ function t2Steps() {
       text:() => `Whoa, I'm getting dizzy! <b>Move</b> your paddle (${tt(kb(controls.p1Up)+'/'+kb(controls.p1Down),'keep sliding on the left strip')}) <i>while</i> I hit it and you'll put spin on me — I'll curve! Do it twice.`,
       init:() => { T2.v.spins = 0; }, tick:() => T2.v.spins },
     { title:'Tip · Too hard or too easy?', info:true, pose:'happy', nextLabel:'GOT IT →',
-      text:() => `If a match ever feels too hard or too easy, open <b>Settings → Cheats → Paddle Size</b> and pick <b>Small</b>, <b>Normal</b> or <b>Large</b>. ⚠️ Large and Small are <b>cheats</b>: you earn <b>0 XP and 0 coins</b>, no quest progress and no achievements while they're on, and they're always off in ranked.` },
+      text:() => `If a match ever feels too hard or too easy, open <b>Settings → Cheats → Paddle Size</b> and pick <b>Small</b>, <b>Normal</b> or <b>Large</b>. ⚠️ <b>Large</b> is a <b>cheat</b>: you earn <b>0 XP and 0 coins</b>, no quest progress and no achievements while it's on. <b>Small</b> is a challenge instead: <b>+20% coins and XP</b> against bots (not in 2-player, online or ranked).` },
     { title:'4 · Charge shot', ball:true, goal:1, unit:'charge shot', pose:'determined',
       text:() => `Time for power! <b>Hold</b> ${tt(kb(controls.p1Charge),'the <b>⚡ button</b> on the right')} — your paddle glows and the stamina bar drains. <b>Release</b> just as I arrive and I'll rocket away!`,
       init:() => { game.p1.stamina = 100; game.p1.chargeCooldown = 0; T2.v.c0 = game._chargeHits || 0; },
