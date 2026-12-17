@@ -567,7 +567,7 @@ html,body{overscroll-behavior:none;-webkit-touch-callout:none}
   <div id="mode-bot-desc" style="font-size:11px;color:#8a8aa0;font-style:italic;text-align:center;line-height:1.5;min-height:34px;max-width:720px"></div>
   <div style="display:flex;gap:10px;align-items:center;justify-content:center;flex-shrink:0">
     <button class="start-btn" style="padding:12px 44px" onclick="startGame()">START GAME</button>
-    <button class="start-btn" id="daily-challenge-btn" onclick="startDailyChallenge()" style="padding:14px 22px;background:linear-gradient(135deg,#ff960015,#ff960030);border:1.5px solid #ff960066;color:#ff9600;font-size:11px;letter-spacing:2px;box-shadow:none">📅 DAILY CHALLENGE</button>
+    <button class="start-btn" id="daily-challenge-btn" onclick="startDailyPuzzle()" style="padding:14px 22px;background:linear-gradient(135deg,#ff960015,#ff960030);border:1.5px solid #ff960066;color:#ff9600;font-size:11px;letter-spacing:2px;box-shadow:none">🧩 DAILY PUZZLE</button>
   </div>
 </div>
 
@@ -1839,19 +1839,19 @@ const RANK_TIERS = [
   { name:'Bronze',      div:'II',  min:350,  icon:'🟫',  color:'#cd7f32' },
   { name:'Bronze',      div:'I',   min:600,  icon:'🟫',  color:'#cd7f32' },
   { name:'Silver',      div:'III', min:900,  icon:'⬜',  color:'#b0b0b0' },
-  { name:'Silver',      div:'II',  min:1250,  icon:'⬜',  color:'#b0b0b0' },
-  { name:'Silver',      div:'I',   min:1650, icon:'⬜',  color:'#b0b0b0' },
-  { name:'Gold',        div:'III', min:2100, icon:'🟡',  color:'#ffd700' },
-  { name:'Gold',        div:'II',  min:2600, icon:'🟡',  color:'#ffd700' },
-  { name:'Gold',        div:'I',   min:3150, icon:'🟡',  color:'#ffd700' },
-  { name:'Platinum',    div:'III', min:3750, icon:'🔷',  color:'#44ddff' },
+  { name:'Silver',      div:'II',  min:1300,  icon:'⬜',  color:'#b0b0b0' },
+  { name:'Silver',      div:'I',   min:1700, icon:'⬜',  color:'#b0b0b0' },
+  { name:'Gold',        div:'III', min:2200, icon:'🟡',  color:'#ffd700' },
+  { name:'Gold',        div:'II',  min:2700, icon:'🟡',  color:'#ffd700' },
+  { name:'Gold',        div:'I',   min:3200, icon:'🟡',  color:'#ffd700' },
+  { name:'Platinum',    div:'III', min:3800, icon:'🔷',  color:'#44ddff' },
   { name:'Platinum',    div:'II',  min:4400, icon:'🔷',  color:'#44ddff' },
   { name:'Platinum',    div:'I',   min:5100, icon:'🔷',  color:'#44ddff' },
-  { name:'Diamond',     div:'III', min:5850, icon:'💎',  color:'#aa88ff' },
-  { name:'Diamond',     div:'II',  min:6650, icon:'💎',  color:'#aa88ff' },
+  { name:'Diamond',     div:'III', min:5900, icon:'💎',  color:'#aa88ff' },
+  { name:'Diamond',     div:'II',  min:6700, icon:'💎',  color:'#aa88ff' },
   { name:'Diamond',     div:'I',   min:7500, icon:'💎',  color:'#aa88ff' },
-  { name:'Master',      div:null,  min:8400, icon:'🔴',  color:'#ff6644' },
-  { name:'Grandmaster', div:null,  min:9350, icon:'👑',  color:'#ffe066' },
+  { name:'Master',      div:null,  min:8500, icon:'🔴',  color:'#ff6644' },
+  { name:'Grandmaster', div:null,  min:9500, icon:'👑',  color:'#ffe066' },
 ];
 
 /* Difficulty → reward multiplier (easy:medium:hard:impossible = 3:4:5:10) */
@@ -2386,6 +2386,7 @@ const game = {
    NAVIGATION
 ════════════════════════════════════════════════════════════ */
 function nav(screenId) {
+  try { if (screenId !== 'game' && game._puzzle) puzzleCleanup(); } catch(e) {}   // (game may not exist yet during the very first nav)
   // Track where we're coming FROM when going to the create screen
   if (screenId === 'create') {
     const current = document.querySelector('.screen.active');
@@ -2410,7 +2411,7 @@ function nav(screenId) {
 
   if (screenId === 'menu')     { stopGame(); startMenuAnimation(); updateMenuAccountIndicator(); try{music.startMenu();}catch(e){} }
   if (screenId === 'login')    { try{music.startMenu();}catch(e){} }
-  if (screenId === 'mode')     { try{ if (!_selectedBot) { _selectedBot = BOTS[0]; game.opponent = BOTS[0].id; } renderModeBotGrid(); }catch(e){} }
+  if (screenId === 'mode')     { try{ puzzleRefreshBtn(); }catch(e){} try{ if (!_selectedBot) { _selectedBot = BOTS[0]; game.opponent = BOTS[0].id; } renderModeBotGrid(); }catch(e){} }
   if (screenId === 'game')     { try{music.startGame();}catch(e){} }
   if (screenId === 'gameover') { try{music.startMenu();}catch(e){} }
   if (screenId === 'stats')    { syncActiveSkin(); renderStatsScreen(); window.scrollTo(0,0); document.body.classList.add('stats-active'); }
@@ -3784,6 +3785,7 @@ function predictBallY(ball) {
 }
 
 function updateAI(dt) {
+  if (game._puzzle) { puzzleAI(dt); return; }
   if (game._tutorial) { if (typeof tutDummyAI === 'function') tutDummyAI(dt); return; }
   if (game.opponent === '2p') return;
   const prof = (game._rankedBot && game._adaptProf) || AI_PROFILES[game.opponent] || AI_PROFILES.medium;
@@ -4281,6 +4283,7 @@ function collideBallPaddle(ball, player, pX, isLeft) {
   clampSpeed(ball);
   ball.speed = getSpeed(ball);
   game._stallT = 0;
+  if (game._puzzle) puzzleOnHit(player);
   game.rallyCount++;
   if (game.rallyCount > game.maxRallyThisGame) game.maxRallyThisGame = game.rallyCount;
 
@@ -4334,6 +4337,7 @@ function handleScoreMultiball(side) {
 }
 
 function handleScore(side) {
+  if (game._puzzle) { puzzleOnGoal(side); return; }
   if (game._tutorial) { if (typeof tutOnGoal === 'function') tutOnGoal(side); return; }
   // Rewind — losing player's Rewind ability triggers before point is awarded
   if (game.mode === 'powerup') {
@@ -4848,6 +4852,7 @@ function startGame() {
 
   initBackground();
   initObstacles();
+  if (game._puzzle) puzzleSetup();
   if (game.animId) cancelAnimationFrame(game.animId);
   game.keys = {};
   render(performance.now()); // clear canvas immediately before draft/countdown
@@ -5127,7 +5132,8 @@ function update(dt) {
   if (game.goalText && game.goalText.timer > 0) game.goalText.timer -= dt / 60;
 
   // Stalemate: 15 s with no paddle touching the ball (e.g. a perfectly vertical shot) -> no point, re-serve
-  if (!game._onlineGuest && !game._tutorial && game.mode !== 'multiball' && game.running && !game._finisher) {
+  if (game._puzzle) puzzleTick(dt);
+  if (!game._onlineGuest && !game._tutorial && !game._puzzle && game.mode !== 'multiball' && game.running && !game._finisher) {
     game._stallT = (game._stallT || 0) + dt / 60;
     if (game._stallT >= 15) {
       game._stallT = 0;
@@ -6639,6 +6645,158 @@ function startDailyChallenge() {
   settings.arena = arenas[(seed >> 4) % arenas.length];
   game._dailyChallenge = true;
   startGame();
+}
+
+/* ════════════════════════════════════════════════════════════
+   DAILY PUZZLE — one hand-built scenario per day (like chess puzzles).
+   Each trains one skill. Solve it for coins, XP and a streak; retry as often as you like.
+════════════════════════════════════════════════════════════ */
+const PUZZLES = [
+  { id:'reach', icon:'⚡', name:'Long Reach', goal:'return', p1y:470, p2y:CY, p2mode:'static', stamina:100,
+    ball:{ x:650, y:330, vx:-16, vy:-4.7 },
+    obj:'Return the ball.', intro:'A fast ball is heading for the top corner and you are stuck at the bottom.',
+    hint:'You cannot walk that far in time. Double-tap UP (or tap the top of the left strip) to DASH, then keep moving up.' },
+  { id:'bank', icon:'📐', name:'Bank Shot', goal:'return', p1y:100, p2y:CY, p2mode:'static', stamina:100,
+    ball:{ x:700, y:160, vx:-10, vy:-8 },
+    obj:'Return the ball.', intro:'The ball is flying UP — but it will bounce off the wall.',
+    hint:'Trace the bounce: it hits the top wall and comes back down low. Move DOWN to meet it, not up.' },
+  { id:'angle', icon:'🎯', name:'Open Net', goal:'score', p1y:CY, p2y:CY, p2h:170, p2mode:'static', stamina:100,
+    ball:{ x:CX, y:CY, vx:-6, vy:0 },
+    obj:'Score past the goalie.', intro:'The goalie is parked dead centre — a straight return is blocked.',
+    hint:'Where the ball lands on your paddle sets its angle. Meet it with the EDGE of your paddle, not the middle.' },
+  { id:'charge', icon:'💥', name:'Power Up', goal:'charge', p1y:CY, p2y:CY, p2mode:'static', stamina:100,
+    ball:{ x:650, y:CY, vx:-6, vy:0 },
+    obj:'Return the ball with a CHARGE shot.', intro:'Time to hit one with real power.',
+    hint:'Hold CHARGE (Shift, or the ⚡ button) so your paddle glows, then RELEASE just as the ball arrives.' },
+  { id:'rally', icon:'🏓', name:'Keep It Alive', goal:'rally', n:5, p1y:CY, p2y:CY, p2mode:'track', stamina:100,
+    ball:{ x:640, y:CY - 80, vx:-9, vy:3.5 },
+    obj:'Return the ball 5 times in a row.', intro:'The trainer is quick. Stay calm and stay centred.',
+    hint:'Do not chase every ball — drift back to the middle after each hit so you can reach either corner.' },
+];
+
+function puzzleSeed() { return getDailyChallengeSeed(); }
+function puzzleDayIndex() { const d = new Date(); return Math.floor(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) / 86400000); }
+function puzzleToday() { return PUZZLES[puzzleDayIndex() % PUZZLES.length]; }
+function puzzleYesterdaySeed() { const d = new Date(); d.setDate(d.getDate() - 1); return d.getFullYear() * 10000 + (d.getMonth() + 1) * 100 + d.getDate(); }
+function puzzleState() { const p = loadStats().puzzle; return (p && p.day === puzzleSeed()) ? p : { day: puzzleSeed(), solved: false, attempts: 0 }; }
+function puzzleRefreshBtn() {
+  const b = document.getElementById('daily-challenge-btn'); if (!b) return;
+  const pz = puzzleToday(), st = puzzleState();
+  b.innerHTML = st.solved ? `✅ DAILY PUZZLE · SOLVED` : `🧩 DAILY PUZZLE · ${pz.name.toUpperCase()}`;
+}
+function puzzleBox(html) {
+  let el = document.getElementById('puzzle-box');
+  if (!el) { el = document.createElement('div'); el.id = 'puzzle-box'; document.body.appendChild(el); }
+  el.style.cssText = 'position:fixed;inset:0;z-index:100050;background:#000b;display:flex;align-items:center;justify-content:center;padding:16px';
+  el.innerHTML = `<div style="background:#0a0a1e;border:1px solid #ffcc3377;border-radius:12px;padding:22px 26px;max-width:420px;text-align:center;color:#ddd;box-shadow:0 0 30px #ffcc3333">${html}</div>`;
+}
+const _pzBtn = 'background:#ffffff0d;border:1.5px solid #ffcc33;color:#ffcc33;border-radius:6px;padding:9px 16px;font-size:12px;letter-spacing:2px;cursor:pointer;margin:4px;font-family:inherit';
+function puzzleBoxClose() { const el = document.getElementById('puzzle-box'); if (el) el.remove(); }
+
+function startDailyPuzzle() {
+  const pz = puzzleToday(), st = puzzleState();
+  if (st.solved) {
+    puzzleBox(`<div style="font-size:34px">✅</div><div style="font-size:16px;font-weight:800;letter-spacing:3px;color:#44ff99;margin:4px 0">TODAY'S PUZZLE SOLVED</div>
+      <div style="font-size:13px;color:#ffcc33;margin-bottom:6px">${pz.icon} ${pz.name}</div>
+      <div style="font-size:12px;color:#aab;line-height:1.6">Solved in ${st.attempts} attempt${st.attempts === 1 ? '' : 's'} · 🔥 streak ${loadStats().puzzleStreak || 1}<br>A new puzzle arrives at midnight.</div>
+      <div style="margin-top:12px"><button style="${_pzBtn}" onclick="puzzleBoxClose();puzzleBegin(true)">PRACTICE AGAIN</button><button style="${_pzBtn};border-color:#667;color:#aab" onclick="puzzleBoxClose()">CLOSE</button></div>`);
+    return;
+  }
+  puzzleBegin(false);
+}
+function puzzleBegin(practice) {
+  const pz = puzzleToday(), st = puzzleState();
+  if (!game._puzzle) game._puzSnap = { s: Object.assign({}, settings), mode: game.mode, opp: game.opponent, sel: _selectedBot };
+  Object.assign(settings, { physics:true, winScore:11, arena:'classic', ballSpeed:'normal', orbRate:'normal', draftInterval:25, bigBall:false,
+    paddleSize:'normal', infiniteStamina:false, infinitePowerups:false, customLoadout:false });
+  BALL_R = 8;
+  game.mode = 'classic'; game.opponent = 'medium'; _selectedBot = null; game._activeBot = null;
+  game._ranked = false; game._rankedBot = false; game._tmtGame = false; game._dailyChallenge = false; game._tutorial = false;
+  game._puzzle = { def: pz, attempts: practice ? 0 : st.attempts, practice, done: false, hints: false, hits: 0 };
+  startGame();
+}
+function puzzleCleanup() {
+  game._puzzle = null;
+  ['puzzle-hud', 'puzzle-box'].forEach(id => { const e = document.getElementById(id); if (e) e.remove(); });
+  if (game._puzSnap) { Object.assign(settings, game._puzSnap.s); game.mode = game._puzSnap.mode; game.opponent = game._puzSnap.opp; _selectedBot = game._puzSnap.sel; BALL_R = settings.bigBall ? 14 : 8; game._puzSnap = null; }
+}
+// called at the end of startGame() for every attempt (also pause-menu RESTART)
+function puzzleSetup() {
+  const P = game._puzzle, d = P.def;
+  P.attempts++; P.done = false; P.hits = 0; P.t = 0; P.chargeBase = game._chargeHits || 0;
+  if (!P.practice) { const s = loadStats(); s.puzzle = { day: puzzleSeed(), solved: false, attempts: P.attempts }; saveStats(s); }
+  game.p1.y = d.p1y; game.p2.y = d.p2y; game.p1.stamina = d.stamina; game.p2.name = 'PUZZLE'; if (d.p2h) game.p2.height = d.p2h;
+  puzzleServe();
+  puzzleHud();
+}
+function puzzleServe() {
+  const d = game._puzzle.def, b = makeBall(1);
+  b.x = d.ball.x; b.y = d.ball.y; b.vx = d.ball.vx; b.vy = d.ball.vy; b.spin = 0; b.speed = Math.hypot(b.vx, b.vy);
+  game.balls = [b];
+}
+function puzzleHud() {
+  const P = game._puzzle, d = P.def;
+  let el = document.getElementById('puzzle-hud');
+  if (!el) { el = document.createElement('div'); el.id = 'puzzle-hud'; document.body.appendChild(el); }
+  el.style.cssText = 'position:fixed;top:6px;left:50%;transform:translateX(-50%);z-index:960;max-width:min(520px,70vw);background:#07071acc;border:1px solid #ffcc3366;border-radius:10px;padding:6px 12px;text-align:center;color:#ddd;font-size:11px;line-height:1.45;pointer-events:auto';
+  el.innerHTML = `<div style="color:#ffcc33;font-weight:800;letter-spacing:2px;font-size:11px">${d.icon} DAILY PUZZLE · ${d.name.toUpperCase()}${P.practice ? ' · PRACTICE' : ''} <span style="color:#889;font-weight:600">· attempt ${P.attempts || 1}</span></div>
+    <div style="color:#fff">${d.obj}</div><div style="color:#8ab;font-size:10px">${d.intro}</div>
+    <div id="puzzle-hint" style="display:${P.hints ? 'block' : 'none'};color:#ffe066;font-size:10px;margin-top:3px">💡 ${d.hint}</div>
+    <button onclick="puzzleHint()" style="margin-top:4px;background:none;border:1px solid #ffcc3355;color:#ffcc33;border-radius:5px;font-size:10px;padding:2px 10px;cursor:pointer;font-family:inherit">💡 HINT</button>`;
+}
+function puzzleHint() { const P = game._puzzle; if (!P) return; P.hints = true; const e = document.getElementById('puzzle-hint'); if (e) e.style.display = 'block'; }
+function puzzleAI(dt) {
+  const P = game._puzzle, p2 = game.p2;
+  if (P.def.p2mode === 'track') { tutDummyAI(dt); } else { p2.dy = 0; }
+}
+function puzzleTick(dt) {
+  const P = game._puzzle; if (!P || P.done) return;
+  P.t += dt / 60;
+  if (P.t > 14) puzzleFail('Time ran out.');
+}
+function puzzleOnHit(player) {
+  const P = game._puzzle; if (!P || P.done) return;
+  const g = P.def.goal;
+  if (player === game.p2) { if (g === 'score') puzzleFail('The goalie blocked it.'); return; }
+  P.hits++;
+  if (g === 'return') puzzleSolve();
+  else if (g === 'charge') { if ((game._chargeHits || 0) > P.chargeBase) puzzleSolve(); else puzzleFail('That was not a charge shot — hold CHARGE, then release as the ball arrives.'); }
+  else if (g === 'rally' && P.hits >= P.def.n) puzzleSolve();
+}
+function puzzleOnGoal(side) {
+  const P = game._puzzle; if (!P || P.done) return;
+  if (side === 'left') { puzzleFail('The ball got past you.'); return; }
+  // ball left on the right side
+  if (P.def.goal === 'score') puzzleSolve();
+  else if (P.def.goal === 'rally') puzzleServe();       // trainer missed — serve again
+  else if (P.hits < 1) puzzleFail('The ball got away.');
+}
+function puzzleFail(why) {
+  const P = game._puzzle; if (!P || P.done) return; P.done = true;
+  stopGame();
+  puzzleBox(`<div style="font-size:34px">❌</div><div style="font-size:15px;font-weight:800;letter-spacing:3px;color:#ff6677;margin:4px 0">NOT QUITE</div>
+    <div style="font-size:12px;color:#aab;line-height:1.6;margin-bottom:8px">${why}</div>
+    <button style="${_pzBtn}" onclick="puzzleBoxClose();startGame()">TRY AGAIN</button><button style="${_pzBtn};border-color:#667;color:#aab" onclick="puzzleBoxClose();quitGame()">QUIT</button>`);
+}
+function puzzleSolve() {
+  const P = game._puzzle; if (!P || P.done) return; P.done = true;
+  setTimeout(() => {
+    stopGame();
+    let reward = '';
+    if (!P.practice) {
+      const s = loadStats();
+      s.puzzleStreak = (s.puzzleLast === puzzleYesterdaySeed()) ? (s.puzzleStreak || 0) + 1 : 1;
+      s.puzzleLast = puzzleSeed(); s.puzzle = { day: puzzleSeed(), solved: true, attempts: P.attempts }; s.puzzleSolved = (s.puzzleSolved || 0) + 1;
+      const coins = 30 + Math.min(s.puzzleStreak, 7) * 5, xp = 40, oldXp = s.xp || 0;
+      s.coins = (s.coins || 0) + coins; s.xp = oldXp + xp;
+      try { levelUpCheck(s, oldXp, s.xp); } catch(e) {}
+      saveStats(s);
+      reward = `<div style="font-size:14px;color:#ffe066;margin:6px 0">+${coins} 🪙 &nbsp; +${xp} XP</div><div style="font-size:12px;color:#ff9944">🔥 ${s.puzzleStreak}-day streak</div>`;
+    } else reward = `<div style="font-size:11px;color:#889;margin:6px 0">Practice run — no rewards.</div>`;
+    puzzleBox(`<div style="font-size:34px">✅</div><div style="font-size:16px;font-weight:800;letter-spacing:3px;color:#44ff99;margin:4px 0">PUZZLE SOLVED!</div>
+      <div style="font-size:12px;color:#aab">${P.attempts} attempt${P.attempts === 1 ? '' : 's'}${P.hints ? ' · hint used' : ''}</div>${reward}
+      <button style="${_pzBtn}" onclick="puzzleBoxClose();quitGame()">DONE</button>`);
+  }, 700);
 }
 
 function safeLocalGet(k) { try { return localStorage.getItem(k); } catch(e) { return null; } }
