@@ -359,12 +359,23 @@ body{background:radial-gradient(ellipse at center,#12122a 0%,#05050f 70%);color:
 #mc-slide-up.active,#mc-slide-down.active{color:#00ffff;text-shadow:0 0 12px #00ffff}
 #mc-slide-thumb{position:absolute;left:50%;transform:translateX(-50%);width:28px;height:28px;border-radius:50%;background:#00ffff44;border:2px solid #00ffff88;transition:top .05s;pointer-events:none;top:50%}
 /* Charge button — right side */
-#mc-charge-btn{border-radius:50%;border:2.5px solid #ff990066;background:#ff990012;color:#ff9900;font-size:20px;display:flex;align-items:center;justify-content:center;-webkit-tap-highlight-color:transparent;touch-action:none;transition:background .08s,border-color .08s}
+#mc-charge-btn{border:2.5px solid #ff990066;background:#ff990012;color:#ff9900;font-size:20px;display:flex;align-items:center;justify-content:center;-webkit-tap-highlight-color:transparent;touch-action:none;transition:background .08s,border-color .08s}
 #mc-right{flex-direction:column;gap:12px;padding-right:env(safe-area-inset-right,0px)}
+.mc-btn{z-index:3;position:absolute;transform:translate(-50%,-50%);pointer-events:auto;border-radius:50%;display:flex;align-items:center;justify-content:center;font-weight:800;font-size:20px;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-tap-highlight-color:transparent;transition:background .1s,opacity .2s}
+.mc-btn svg{pointer-events:none}
+#mc-dash{border:2.5px solid #44ddff77;background:#44ddff14;color:#44ddff}
+#mc-dash.pressed{background:#44ddff44;box-shadow:0 0 14px #44ddff88}
+#mc-edit-bar{position:fixed;top:calc(6px + env(safe-area-inset-top,0px));left:50%;transform:translateX(-50%);z-index:100002;display:none;align-items:center;gap:10px;padding:6px 10px;background:#08081ae6;border:1px solid #ffffff30;border-radius:10px;font-size:11px;color:#ccd;letter-spacing:.5px;white-space:nowrap}
+#mc-edit-bar button{font:inherit;font-weight:800;letter-spacing:1px;padding:6px 12px;border-radius:6px;border:1px solid #00ffff88;background:#00ffff18;color:#0ff;cursor:pointer}
+#mc-edit-bar button.sec{border-color:#ffffff40;background:#ffffff0c;color:#ccd}
+body.mc-editing #mc-edit-bar{display:flex}
+body.mc-editing #mc-pause,body.mc-editing #mc-left,body.mc-editing #mc-right{pointer-events:none;opacity:.35}
+body.mc-editing .mc-btn{display:flex !important;opacity:1 !important;outline:2px dashed #ffffffaa;outline-offset:3px;cursor:grab}
+body.mc-editing .mc-btn.sel{outline-color:#ffee55;background:#ffee5533}
 #mc-left{padding-left:env(safe-area-inset-left,0px)}
-.mc-abil{border-radius:50%;display:none;align-items:center;justify-content:center;font-size:20px;-webkit-tap-highlight-color:transparent;touch-action:none;transition:background .1s,opacity .2s;user-select:none}
-#mc-turbo{border:2.5px solid #ff880077;background:#ff880014;color:#ff8800}
-#mc-nova{border:2.5px solid #ff44ff77;background:#ff44ff14;color:#ff66ff}
+.mc-abil{display:none;align-items:center;justify-content:center;font-size:20px;-webkit-tap-highlight-color:transparent;touch-action:none;transition:background .1s,opacity .2s;user-select:none}
+#mc-turbo{border:2.5px solid #ff880077;font-size:22px;background:#ff880014;color:#ff8800}
+#mc-nova{border:2.5px solid #ff44ff77;font-size:22px;background:#ff44ff14;color:#ff66ff}
 #mc-turbo.cool,#mc-nova.cool{opacity:.35}
 #mc-turbo.live{background:#ff880055;box-shadow:0 0 16px #ff8800aa}
 #mc-nova.live{background:#ff44ff55;box-shadow:0 0 16px #ff44ffaa}
@@ -660,6 +671,19 @@ html,body{overscroll-behavior:none;-webkit-touch-callout:none}
       <div><div class="setting-label">P1 Charge</div><div class="setting-desc">Hold to charge shot</div></div>
       <button class="ctrl-remap-btn" id="ctrl-p1Charge" onclick="startRemap('p1Charge')"></button>
     </div>
+    <div class="setting-row">
+      <div><div class="setting-label">P1 Active Ability 1</div><div class="setting-desc">Key for your first ability card</div></div>
+      <button class="ctrl-remap-btn" id="ctrl-p1Ability1" onclick="startRemap('p1Ability1')"></button>
+    </div>
+    <div class="setting-row">
+      <div><div class="setting-label">P1 Active Ability 2</div><div class="setting-desc">Key for your second ability card</div></div>
+      <button class="ctrl-remap-btn" id="ctrl-p1Ability2" onclick="startRemap('p1Ability2')"></button>
+    </div>
+    <div class="settings-section">📱 MOBILE BUTTONS</div>
+    <div class="setting-row">
+      <div><div class="setting-label">Move mobile buttons</div><div class="setting-desc">Opens a frozen game: drag the buttons where you want them, pinch with two fingers to resize</div></div>
+      <button class="ctrl-remap-btn" onclick="openMcEditor()">EDIT</button>
+    </div>
 
     <div class="settings-section">🎮 PLAYER 2 CONTROLS</div>
     <div style="font-size:10px;color:#555;margin-bottom:8px">Click a binding then press any key to remap</div>
@@ -748,8 +772,8 @@ html,body{overscroll-behavior:none;-webkit-touch-callout:none}
       <h3 class="p1c">Player 1 (Left)</h3>
       <div class="control-row"><span class="key">W</span><span class="key">S</span> Move up / down</div>
       <div class="control-row"><span class="key">Shift</span> Hold to charge a power smash</div>
-      <div class="control-row"><span class="key">D</span> Activate Turbo (if drafted)</div>
-      <div class="control-row"><span class="key">E</span> Fire Supernova (if drafted)</div>
+      <div class="control-row"><span class="key">D</span> Active Ability 1 (if drafted)</div>
+      <div class="control-row"><span class="key">E</span> Active Ability 2 (if drafted)</div>
       <div class="control-row"><span class="key">W W</span> / <span class="key">S S</span> Double-tap to Dash</div>
     </div>
     <div class="howto-card">
@@ -786,7 +810,7 @@ html,body{overscroll-behavior:none;-webkit-touch-callout:none}
     <div class="phys-item"><strong style="color:#ddd">Curveball:</strong> Adds persistent spin to every ball you hit.</div>
     <div class="phys-item"><strong style="color:#ddd">Time Warp:</strong> Slows the ball briefly after you hit it, giving you time to reposition.</div>
     <div class="phys-item"><strong style="color:#ddd">Deep Freeze:</strong> Has a chance to freeze the opponent on each hit. Stacks increase duration and frequency.</div>
-    <div class="phys-item"><strong style="color:#ddd">Supernova / Turbo:</strong> See controls above. Both are draftable abilities.</div>
+    <div class="phys-item"><strong style="color:#ddd">Active Abilities 1 &amp; 2:</strong> See controls above. They fire the draftable ability cards you own (keys can be changed in Settings).</div>
   </div>
   <div style="color:#555;font-size:11px;letter-spacing:1px">ESC = pause | P1 Draft picks: 1/2/3 | P2 Draft picks: 7/8/9 | Multiball: first to 30</div>
 </div>
@@ -1098,6 +1122,12 @@ html,body{overscroll-behavior:none;-webkit-touch-callout:none}
 <!-- Mobile touch controls — shown only during gameplay on touch+landscape -->
 <div id="mobile-controls">
   <div id="mc-pause" aria-label="Pause"><svg viewBox="0 0 24 24" width="14" height="14" style="pointer-events:none"><rect x="5" y="4" width="5" height="16" rx="1.6" fill="currentColor"/><rect x="14" y="4" width="5" height="16" rx="1.6" fill="currentColor"/></svg></div>
+  <!-- Action buttons (diamond by default; the player can drag and resize them in Settings) -->
+  <div id="mc-dash" class="mc-btn" data-id="dash" aria-label="Dash"><svg viewBox="0 0 24 24" width="55%" height="55%"><path d="M5 12l7-7 7 7M5 19l7-7 7 7" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg></div>
+  <div id="mc-turbo" class="mc-btn mc-abil" data-id="ab1" aria-label="Active Ability 1">1</div>
+  <div id="mc-nova" class="mc-btn mc-abil" data-id="ab2" aria-label="Active Ability 2">2</div>
+  <div id="mc-charge-btn" class="mc-btn" data-id="charge" aria-label="Charge">⚡</div>
+  <div id="mc-edit-bar"><span id="mc-edit-msg">Drag a button to move it · pinch with 2 fingers to resize</span><button class="sec" onclick="mcEditorReset()">RESET TO DEFAULT</button><button onclick="mcEditorDone()">DONE</button></div>
   <!-- Left: P1 vertical slide zone -->
   <div id="mc-left">
     <div id="mc-slide-zone">
@@ -1108,9 +1138,6 @@ html,body{overscroll-behavior:none;-webkit-touch-callout:none}
   </div>
   <!-- Right: charge button (1P) or P2 slide (2P) -->
   <div id="mc-right">
-    <div id="mc-turbo" class="mc-abil" aria-label="Turbo">🚀</div>
-    <div id="mc-nova" class="mc-abil" aria-label="Supernova">💥</div>
-    <div id="mc-charge-btn">⚡</div>
     <div id="mc-p2-slide" style="display:none">
       <div id="mc-p2-slide-zone" style="position:relative;border-radius:40px;border:1.5px solid #ff660033;background:#ff660008;display:flex;flex-direction:column;align-items:center;justify-content:space-between;padding:16px 0;overflow:hidden;height:80vh;height:80dvh">
         <div id="mc-p2-up" style="font-size:18px;color:#ff660055">▲</div>
@@ -1591,12 +1618,14 @@ const controls = {
   p1Up:     'KeyW',
   p1Down:   'KeyS',
   p1Charge: 'ShiftLeft',
+  p1Ability1: 'KeyD',
+  p1Ability2: 'KeyE',
   p2Up:     'ArrowUp',
   p2Down:   'ArrowDown',
   p2Charge: 'ArrowLeft',
 };
 const CONTROL_DEFAULTS = {
-  p1Up:'KeyW', p1Down:'KeyS', p1Charge:'ShiftLeft',
+  p1Up:'KeyW', p1Down:'KeyS', p1Charge:'ShiftLeft', p1Ability1:'KeyD', p1Ability2:'KeyE',
   p2Up:'ArrowUp', p2Down:'ArrowDown', p2Charge:'ArrowLeft',
 };
 
@@ -2499,6 +2528,9 @@ function resetSettings() {
     winScore:11, theme:'space', puVariant:'draft', ballSpeed:'normal', orbRate:'normal',
     draftInterval:25, bigBall:false, infiniteStamina:false, infinitePowerups:false, customLoadout:false, paddleSize:'normal', arena:'classic' };
   Object.assign(settings, defaults);
+  Object.assign(controls, CONTROL_DEFAULTS);
+  try { if (typeof mcResetLayout === 'function') mcResetLayout(); } catch (e) {}
+  updateControlDisplay();
   BALL_R = 8;
   renderSettingsScreen();
   updateExtraOptionsWarning();
@@ -2561,7 +2593,7 @@ function stopRemap() {
   }
 }
 function updateControlDisplay() {
-  ['p1Up','p1Down','p1Charge','p2Up','p2Down','p2Charge'].forEach(k => {
+  ['p1Up','p1Down','p1Charge','p1Ability1','p1Ability2','p2Up','p2Down','p2Charge'].forEach(k => {
     const btn = document.getElementById('ctrl-' + k);
     if (btn) btn.textContent = keyLabel(controls[k]);
   });
@@ -4865,6 +4897,7 @@ function startGame() {
   if (game.animId) cancelAnimationFrame(game.animId);
   game.keys = {};
   render(performance.now()); // clear canvas immediately before draft/countdown
+  if (game._layoutEdit) { game.running = false; return; }   // button-layout editor: frozen picture
 
   if (game.mode === 'powerup' && settings.puVariant === 'draft' && !game._puzzle) {
     // Instant draft at game start before countdown
@@ -4963,8 +4996,8 @@ document.addEventListener('keydown', e => {
   }
   // Activatable abilities — P1: E/D  P2: I/K (2p only)
   if (game.running && !game.paused && !game.draftActive) {
-    if (e.code === 'KeyE') activateSupernova(game.p1);
-    if (e.code === 'KeyD') activateTurbo(game.p1);
+    if (e.code === controls.p1Ability2) activateSupernova(game.p1);
+    if (e.code === controls.p1Ability1) activateTurbo(game.p1);
     if (e.code === 'KeyI' && game.opponent === '2p') activateSupernova(game.p2);
     if (e.code === 'KeyK' && game.opponent === '2p') activateTurbo(game.p2);
   }
@@ -5882,9 +5915,111 @@ document.addEventListener('touchstart', _unlockAudio, { once: true });
 /* ════════════════════════════════════════════════════════════
    MOBILE TOUCH CONTROLS
 ════════════════════════════════════════════════════════════ */
-(function setupMobileControls() {
-  if (!('ontouchstart' in window)) return;
+/* ── Mobile button layout (positions/sizes are saved on the device) ── */
+const MC_KEY = 'pongplus_mc_layout';
+const MC_IDS = { dash:'mc-dash', ab1:'mc-turbo', ab2:'mc-nova', charge:'mc-charge-btn' };
+function mcDefaultLayout() {
+  const vw = window.innerWidth, vh = window.innerHeight;
+  const sc = Math.min(vw / 920, vh / 600), stripW = Math.max(50, (vw - 920 * sc) / 2);
+  const sz = Math.max(34, Math.min(56, stripW / 3.1)), d = sz * 1.08;
+  const cx = vw - stripW / 2, cy = vh / 2;
+  const L = (x, y) => ({ x: x / vw, y: y / vh, s: sz / vh });
+  // diamond: right = charge, top = dash, left = ability 1, bottom = ability 2
+  return { charge: L(cx + d, cy), dash: L(cx, cy - d), ab1: L(cx - d, cy), ab2: L(cx, cy + d) };
+}
+let _mcSaved = null;
+try { _mcSaved = JSON.parse(localStorage.getItem(MC_KEY) || 'null'); } catch (e) {}
+function mcLayout() {
+  const def = mcDefaultLayout(), out = {};
+  Object.keys(MC_IDS).forEach(k => { const v = _mcSaved && _mcSaved[k]; out[k] = (v && isFinite(v.x) && isFinite(v.y) && isFinite(v.s)) ? v : def[k]; });
+  return out;
+}
+function mcApplyLayout() {
+  const vw = window.innerWidth, vh = window.innerHeight, L = mcLayout();
+  Object.keys(MC_IDS).forEach(k => {
+    const el = document.getElementById(MC_IDS[k]), v = L[k]; if (!el) return;
+    const px = Math.max(28, Math.min(vh * 0.4, v.s * vh));
+    el.style.width = el.style.height = px + 'px';
+    el.style.left = Math.max(px / 2, Math.min(vw - px / 2, v.x * vw)) + 'px';
+    el.style.top  = Math.max(px / 2, Math.min(vh - px / 2, v.y * vh)) + 'px';
+  });
+}
+function mcSaveLayout(L) { _mcSaved = L; try { localStorage.setItem(MC_KEY, JSON.stringify(L)); } catch (e) {} }
+function mcResetLayout() { _mcSaved = null; try { localStorage.removeItem(MC_KEY); } catch (e) {} if (window.mcRefresh) window.mcRefresh(); else mcApplyLayout(); }
 
+/* ── Layout editor: a frozen game start where the buttons can be dragged / pinched ── */
+const _mcEd = { snap: null, sel: null, pts: new Map(), st: null, L: null };
+function openMcEditor() {
+  if (window.innerWidth <= window.innerHeight) { alert('Turn your device sideways (landscape) first, then tap Edit again.'); return; }
+  _mcEd.snap = { mode: game.mode, opp: game.opponent, sel: _selectedBot };
+  game.mode = 'classic'; game.opponent = 'medium'; _selectedBot = null;
+  game._ranked = false; game._rankedBot = false; game._puzzle = null; game._tutorial = false; game._dailyChallenge = false;
+  game._layoutEdit = true; game._loadoutConfirmed = true;
+  document.body.classList.add('mc-editing');
+  startGame();
+  setTimeout(() => { if (window.mcRefresh) window.mcRefresh(); }, 50);
+}
+function mcEditorStop() {
+  document.body.classList.remove('mc-editing');
+  document.querySelectorAll('.mc-btn.sel').forEach(e => e.classList.remove('sel'));
+  _mcEd.sel = null; _mcEd.pts.clear(); _mcEd.st = null;
+  if (game._layoutEdit) {
+    game._layoutEdit = false;
+    if (_mcEd.snap) { game.mode = _mcEd.snap.mode; game.opponent = _mcEd.snap.opp; _selectedBot = _mcEd.snap.sel; _mcEd.snap = null; }
+    stopGame();
+  }
+}
+function mcEditorDone() { mcEditorStop(); nav('settings'); }
+function mcEditorReset() { mcResetLayout(); }
+(function mcEditorEvents() {
+  const vw = () => window.innerWidth, vh = () => window.innerHeight;
+  const dist = () => { const a = [..._mcEd.pts.values()]; return Math.hypot(a[0].x - a[1].x, a[0].y - a[1].y) || 1; };
+  function begin() {
+    const L = _mcEd.L = JSON.parse(JSON.stringify(mcLayout())), v = L[_mcEd.sel], a = [..._mcEd.pts.values()];
+    if (!a.length) return;
+    _mcEd.st = (a.length >= 2)
+      ? { pinch: true, d0: dist(), s0: v.s, x0: v.x, y0: v.y }
+      : { pinch: false, px: a[0].x, py: a[0].y, x0: v.x * vw(), y0: v.y * vh(), s0: v.s };
+  }
+  function commit() { if (_mcEd.L) { mcSaveLayout(_mcEd.L); } }
+  window.addEventListener('pointerdown', e => {
+    if (!document.body.classList.contains('mc-editing')) return;
+    const btn = e.target.closest && e.target.closest('.mc-btn');
+    if (!_mcEd.sel) {
+      if (!btn) return;
+      _mcEd.sel = btn.dataset.id; btn.classList.add('sel');
+    }
+    _mcEd.pts.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    begin(); e.preventDefault();
+  }, true);
+  window.addEventListener('pointermove', e => {
+    if (!_mcEd.sel || !_mcEd.pts.has(e.pointerId)) return;
+    _mcEd.pts.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    const st = _mcEd.st, v = _mcEd.L[_mcEd.sel]; if (!st) return;
+    if (st.pinch) { v.s = Math.max(0.08, Math.min(0.4, st.s0 * dist() / st.d0)); }
+    else { const p = _mcEd.pts.get(e.pointerId); v.x = Math.max(0.02, Math.min(0.98, (st.x0 + p.x - st.px) / vw())); v.y = Math.max(0.04, Math.min(0.96, (st.y0 + p.y - st.py) / vh())); }
+    _mcSaved = _mcEd.L; mcApplyLayout(); e.preventDefault();
+  }, { capture: true, passive: false });
+  const up = e => {
+    if (!_mcEd.pts.has(e.pointerId)) return;
+    _mcEd.pts.delete(e.pointerId);
+    if (_mcEd.pts.size === 0) { commit(); document.querySelectorAll('.mc-btn.sel').forEach(x => x.classList.remove('sel')); _mcEd.sel = null; _mcEd.st = null; }
+    else begin();
+  };
+  window.addEventListener('pointerup', up, true); window.addEventListener('pointercancel', up, true);
+  // mouse wheel resizes (desktop)
+  window.addEventListener('wheel', e => {
+    if (!document.body.classList.contains('mc-editing')) return;
+    const btn = e.target.closest && e.target.closest('.mc-btn'); if (!btn) return;
+    const L = JSON.parse(JSON.stringify(mcLayout())), v = L[btn.dataset.id];
+    v.s = Math.max(0.08, Math.min(0.4, v.s * (e.deltaY < 0 ? 1.08 : 0.92)));
+    mcSaveLayout(L); mcApplyLayout(); e.preventDefault();
+  }, { passive: false });
+})();
+
+(function setupMobileControls() {
+  const IS_T = 'ontouchstart' in window;
+  const editing = () => document.body.classList.contains('mc-editing');
   const mc       = document.getElementById('mobile-controls');
   const mcLeft   = document.getElementById('mc-left');
   const mcRight  = document.getElementById('mc-right');
@@ -5940,9 +6075,9 @@ document.addEventListener('touchstart', _unlockAudio, { once: true });
   slideZone.addEventListener('touchcancel',e => { p1Release(); }, { passive: false });
 
   // ── Charge button ──────────────────────────────────────────
-  chargeBtn.addEventListener('touchstart', e => { e.preventDefault(); game.keys[controls.p1Charge] = true;  chargeBtn.classList.add('pressed'); },    { passive: false });
+  chargeBtn.addEventListener('touchstart', e => { e.preventDefault(); if (editing()) return; game.keys[controls.p1Charge] = true;  chargeBtn.classList.add('pressed'); },    { passive: false });
   chargeBtn.addEventListener('touchend',   e => {
-    e.preventDefault();
+    e.preventDefault(); if (editing()) return;
     game.keys[controls.p1Charge] = false; chargeBtn.classList.remove('pressed');
     if (game.running && !game.paused) doRelease(game.p1);
   }, { passive: false });
@@ -5950,19 +6085,29 @@ document.addEventListener('touchstart', _unlockAudio, { once: true });
 
   // ── Ability buttons: Turbo / Supernova / Pause ─────────────
   const turboBtn = document.getElementById('mc-turbo'), novaBtn = document.getElementById('mc-nova'), pauseBtn = document.getElementById('mc-pause');
-  const tap = (el, fn) => { el.addEventListener('touchstart', e => { e.preventDefault(); e.stopPropagation(); fn(); }, { passive: false }); };
+  const tap = (el, fn) => { el.addEventListener('touchstart', e => { e.preventDefault(); e.stopPropagation(); if (!editing()) fn(); }, { passive: false }); };
+  const dashBtn = document.getElementById('mc-dash');
+  tap(dashBtn, () => {
+    if (!(settings.physics && game.running && !game.paused && !game.draftActive)) return;
+    let dir;
+    if (game.keys[controls.p1Up]) dir = -1; else if (game.keys[controls.p1Down]) dir = 1;
+    else { const bl = game.balls.filter(b => b.vx < 0), b = (bl.length ? bl : game.balls)[0]; dir = (b && b.y < game.p1.y) ? -1 : 1; }
+    doDash(game.p1, dir);
+    dashBtn.classList.add('pressed'); setTimeout(() => dashBtn.classList.remove('pressed'), 120);
+  });
   tap(turboBtn, () => { if (game.running && !game.paused) activateTurbo(game.p1); });
   tap(novaBtn,  () => { if (game.running && !game.paused) activateSupernova(game.p1); });
   tap(pauseBtn, () => { if (game._onlineHost || game._onlineGuest) toggleLeavePrompt(); else pauseGame(); });
   function refreshAbilityButtons() {
     const inPU = game.mode === 'powerup' && game.opponent !== '2p' && game.running;
+    if (editing()) return;
     const hasT = inPU && getPlayerDraftStacks(game.p1, 'turbo') > 0, hasN = inPU && getPlayerDraftStacks(game.p1, 'supernova') > 0;
     turboBtn.style.display = hasT ? 'flex' : 'none'; novaBtn.style.display = hasN ? 'flex' : 'none';
+    dashBtn.style.display = (game.opponent !== '2p' && settings.physics) ? 'flex' : 'none';
     turboBtn.classList.toggle('live', hasT && game.p1.turboTimer > 0);
     turboBtn.classList.toggle('cool', hasT && game.p1.turboTimer <= 0 && game.p1.turboCooldown > 0);
     novaBtn.classList.toggle('live', hasN && !!game.p1.snovaArmed);
     novaBtn.classList.toggle('cool', hasN && !game.p1.snovaArmed && game.p1.supernovaCooldown > 0);
-    const sz = chargeBtn.style.width; turboBtn.style.width = turboBtn.style.height = novaBtn.style.width = novaBtn.style.height = sz;
   }
   setInterval(() => { if (mc.style.display !== 'none') refreshAbilityButtons(); }, 200);
 
@@ -5996,7 +6141,8 @@ document.addEventListener('touchstart', _unlockAudio, { once: true });
     const vw = window.innerWidth, vh = window.innerHeight;
     const landscape = vw > vh;
     const onGame = document.getElementById('screen-game')?.classList.contains('active');
-    const show = landscape && onGame;
+    if (editing() && !onGame) mcEditorStop();
+    const show = (IS_T || editing()) && landscape && onGame;
     mc.style.display = show ? 'block' : 'none';
     if (!show) { p1Release(); p2Release(); return; }
 
@@ -6012,12 +6158,11 @@ document.addEventListener('touchstart', _unlockAudio, { once: true });
     mcRight.style.width = stripW + 'px';
     slideZone.style.width  = Math.min(stripW - 16, 72) + 'px';
     slideZone.style.height = stripH + 'px';
-    const btnSz = Math.min(stripW - 20, 72);
-    chargeBtn.style.width  = btnSz + 'px';
-    chargeBtn.style.height = btnSz + 'px';
+    mcApplyLayout();
     if (p2Zone) { p2Zone.style.width = Math.min(stripW - 16, 72) + 'px'; p2Zone.style.height = stripH + 'px'; }
   }
 
+  window.mcRefresh = () => { updateMobileControls(); refreshAbilityButtons(); };
   window.addEventListener('resize',            updateMobileControls);
   window.addEventListener('orientationchange', updateMobileControls);
   setInterval(updateMobileControls, 300);
@@ -6665,12 +6810,12 @@ const _post = (x, y, r, col) => ({ type:'circle', x, y, r: r || 14, angle:0, col
 const PUZZLES = [
   { id:'marathon', icon:'🏃', name:'Marathon', goal:'return', p1y:539, p2y:CY, p2mode:'static', stamina:30, cards:['turbo'],
     ball:{ x:700, y:300, vx:-12, vy:-5.27 },
-    obj:'Return the ball.', intro:'The ball is rocketing into the top corner. Walking, dashing or Turbo on their own will not get you there.',
-    hint:'Use EVERYTHING at once: press D (or tap 🚀) the instant it starts, hold UP, and double-tap UP to dash while Turbo is running.' },
+    obj:'Return the ball.', intro:'The ball is rocketing into the top corner. Walking, dashing or an ability on their own will not get you there.',
+    hint:'Use EVERYTHING at once: use Active Ability 1 (D, or tap button 1) the instant it starts, hold UP, and dash (double-tap UP, or the dash button) while it is running.' },
   { id:'bank', icon:'📐', name:'Double Cross', goal:'return', p1y:55, p2y:CY, p2mode:'static', stamina:30, cards:['turbo'],
     ball:{ x:760, y:300, vx:-14, vy:-17 },
     obj:'Return the ball.', intro:'The ball flies UP, rebounds off the wall and comes down low — far from where you start.',
-    hint:'Move DOWN, not up. You are too slow on foot: Turbo (D / 🚀) plus a dash (double-tap DOWN) plus running is the only way to arrive in time.' },
+    hint:'Move DOWN, not up. You are too slow on foot: Active Ability 1 (D / button 1) plus a dash plus running is the only way to arrive in time.' },
   { id:'needle', icon:'🧵', name:'Eye of the Needle', goal:'score', p1y:CY, p2y:540, p2h:20, p2mode:'static', stamina:100, noTouch:true,
     obs:() => [_post(200, 136, 14), _post(200, 236, 14)],
     ball:{ x:CX, y:CY, vx:-6, vy:0 },
@@ -6688,7 +6833,7 @@ const PUZZLES = [
   { id:'double', icon:'⚔️', name:'Double Trouble', goal:'return', n:2, p1y:CY, p2y:CY, p2mode:'static', stamina:30, cards:['turbo'],
     balls:[ { x:700, y:250, vx:-14.84, vy:-3.56 }, { x:860, y:300, vx:-11.04, vy:2.67 } ],
     obj:'Return BOTH balls.', intro:'One high, one low, arriving seconds apart.',
-    hint:'Take the high ball first, then you have only a moment to cross the whole court: have Turbo already running and use your dash for the gap.' },
+    hint:'Take the high ball first, then you have only a moment to cross the whole court: have Active Ability 1 already running and use your dash for the gap.' },
   { id:'rally', icon:'🏓', name:'Iron Rally', goal:'rally', n:5, time:40, p1y:CY, p2y:CY, p2mode:'track', stamina:100,
     ball:{ x:640, y:CY - 80, vx:-9, vy:3.5 },
     obj:'Return the ball 5 times in a row.', intro:'The trainer never gets tired.',
@@ -7966,13 +8111,13 @@ function t2Steps() {
       init:() => { game.p1.stamina = 100; game.p1.chargeCooldown = 0; T2.v.c0 = game._chargeHits || 0; },
       tick:() => (game._chargeHits || 0) - T2.v.c0 },
     { title:'5 · Dash', ball:true, goal:1, unit:'dash', pose:'cool',
-      text:() => `Can't reach me? <b>Double-tap</b> ${tt(kb(controls.p1Up)+' or '+kb(controls.p1Down),'the top or bottom of the left strip')} to dash across the court. It costs stamina, so save it for emergencies!`,
+      text:() => `Can't reach me? ${tt('<b>Double-tap</b> '+kb(controls.p1Up)+' or '+kb(controls.p1Down),'Tap the <b>dash button</b> (the double arrow, top of the right buttons)')} to dash across the court. It costs stamina, so save it for emergencies!`,
       init:() => { game.p1.stamina = 100; T2.v.d0 = game._dashes || 0; }, tick:() => (game._dashes || 0) - T2.v.d0 },
-    { title:'6 · Turbo', goal:1, unit:'turbo', pose:'happy',
-      text:() => `Power-up cards give you abilities. I've lent you <b>Turbo</b>! ${tt('Press '+kb('KeyD'),'Tap the <b>🚀 button</b>')} for 5 seconds of extra speed and charge power.`,
+    { title:'6 · Active Ability 1', goal:1, unit:'turbo', pose:'happy',
+      text:() => `Power-up cards give you abilities. I've lent you <b>Active Ability 1</b>! ${tt('Press '+kb(controls.p1Ability1),'Tap the <b>1 button</b>')} for 5 seconds of extra speed and charge power.`,
       init:() => { T2.grant('turbo'); T2.v.t = 0; }, tick:() => { if (game.p1.turboTimer > 0) T2.v.t = 1; return T2.v.t; } },
-    { title:'7 · Supernova', ball:true, goal:2, unit:'of 2', pose:'surprised',
-      text:() => `My favourite: <b>Supernova</b>! ${tt('Press '+kb('KeyE'),'Tap the <b>💥 button</b>')} to arm it, then charge (${tt(kb(controls.p1Charge),'⚡')}) and release for an <b>8× power</b> shot. Hold on tight!`,
+    { title:'7 · Active Ability 2', ball:true, goal:2, unit:'of 2', pose:'surprised',
+      text:() => `My favourite: <b>Active Ability 2</b>! ${tt('Press '+kb(controls.p1Ability2),'Tap the <b>2 button</b>')} to arm it, then charge (${tt(kb(controls.p1Charge),'⚡')}) and release for an <b>8× power</b> shot. Hold on tight!`,
       init:() => { T2.grant('supernova'); T2.v.armed = 0; game.p1.supernovaCooldown = 0; game.p1.stamina = 100; },
       tick:() => { if (game.p1.snovaArmed) T2.v.armed = 1; return game.p1.supernovaCooldown > 0 ? 2 : T2.v.armed; } },
     { title:'8 · Pause', goal:1, unit:'pause', pose:'neutral',
